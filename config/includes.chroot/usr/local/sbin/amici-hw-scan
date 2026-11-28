@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 /usr/local/lib/amici/hw.py scan

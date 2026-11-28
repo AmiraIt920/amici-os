@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+lb config noauto \
+    --mode debian \
+    --distribution trixie \
+    --architectures amd64 \
+    --archive-areas "main contrib non-free-firmware" \
+    --binary-images iso-hybrid \
+    --bootloaders "grub-efi,syslinux" \
+    --debian-installer none \
+    --memtest none \
+    --bootappend-live "boot=live components quiet splash" \
+    --iso-application "Amici OS" \
+    --iso-volume "AMICI" \
+    --iso-publisher "Amici" \
+    "${@}"

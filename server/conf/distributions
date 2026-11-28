@@ -1,0 +1,7 @@
+Origin: Amici
+Label: Amici
+Codename: stable
+Architectures: amd64
+Components: main
+Description: Репозиторий обновлений Amici OS
+SignWith: ЗАМЕНИ_НА_ID_КЛЮЧА

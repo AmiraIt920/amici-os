@@ -1,0 +1,12 @@
+// Автообновление Amici: раз в день проверяет Debian Security и репозиторий amici.pp.ua
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=${distro_codename},label=Debian";
+        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+        "origin=Amici,codename=stable";
+};
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+// Снимок Btrfs перед установкой пакетов (если корень на Btrfs)
+DPkg::Pre-Invoke { "[ -x /usr/local/sbin/amici-snapshot ] && /usr/local/sbin/amici-snapshot || true"; };

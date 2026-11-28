@@ -1,0 +1,7 @@
+#!/bin/sh
+# Для кнопки «Скачать и установить»: снимок, затем обновление с проверкой подписей (apt)
+set -e
+/usr/local/sbin/amici-snapshot
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confold upgrade
+echo "Готово"

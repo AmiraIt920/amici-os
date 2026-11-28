@@ -1,0 +1,2 @@
+# Окнам Amici разрешено запускать только эти четыре скрипта без пароля
+%sudo ALL=(root) NOPASSWD: /usr/local/sbin/amici-update-status, /usr/local/sbin/amici-update-now, /usr/local/sbin/amici-hw-scan, /usr/local/sbin/amici-hw-fix

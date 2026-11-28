@@ -1,0 +1,70 @@
+# --- база ---
+linux-image-amd64
+live-boot
+live-config
+systemd-sysv
+sudo
+curl
+ca-certificates
+gnupg
+nano
+# --- сеть: Ethernet и Wi-Fi поднимаются сами ---
+network-manager
+network-manager-gnome
+wpasupplicant
+iw
+rfkill
+wireless-regdb
+usb-modeswitch
+# --- прошивки (универсальный набор для любого компьютера) ---
+firmware-linux
+firmware-linux-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+firmware-misc-nonfree
+firmware-libertas
+firmware-ti-connectivity
+firmware-amd-graphics
+firmware-intel-sound
+firmware-sof-signed
+# --- рабочий стол v0.1 (лёгкий, подходит для планшета) ---
+xorg
+lightdm
+xfce4-session
+xfce4-panel
+xfdesktop4
+xfwm4
+thunar
+xfce4-terminal
+xserver-xorg-input-libinput
+iio-sensor-proxy
+onboard
+# --- установщик и диски ---
+calamares
+calamares-settings-debian
+btrfs-progs
+cryptsetup
+e2fsprogs
+ntfs-3g
+exfatprogs
+dosfstools
+grub-efi-amd64-bin
+grub-efi-ia32-bin
+grub-pc-bin
+os-prober
+# --- обновления и снимки ---
+unattended-upgrades
+snapper
+# --- сведения о железе ---
+pciutils
+usbutils
+dmidecode
+# --- v0.2: окна Amici, темы ---
+python3
+python3-gi
+gir1.2-gtk-3.0
+gir1.2-webkit2-4.1
+gnome-themes-extra
+xfconf

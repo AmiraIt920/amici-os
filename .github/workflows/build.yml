@@ -1,0 +1,24 @@
+name: Сборка Amici OS
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - name: Подготовка
+        run: apt-get update && apt-get install -y git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Сборка образа (20-40 минут)
+        run: sed -i 's/\r$//' build.sh && bash build.sh
+      - name: Сохранить результат
+        uses: actions/upload-artifact@v4
+        with:
+          name: amici-os
+          path: |
+            output/*.iso
+            output/*.efi
+            tools/bootia32.efi
+          compression-level: 0

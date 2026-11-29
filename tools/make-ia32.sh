@@ -9,7 +9,7 @@ set prefix=($root)/boot/grub
 configfile ($root)/boot/grub/grub.cfg
 CFG
 grub-mkstandalone -O i386-efi -o bootia32.efi \
-  --modules="part_gpt part_msdos fat iso9660 search search_fs_file configfile normal linux" \
+  --modules="part_gpt part_msdos fat iso9660 search search_fs_file configfile normal linux all_video gfxterm gfxmenu font png jpeg gettext echo test ls cat reboot halt boot loopback regexp sleep chain" \
   --locales="" --themes="" \
   "boot/grub/grub.cfg=./grub-embed.cfg"
 rm -f grub-embed.cfg

@@ -1,18 +1,31 @@
 #!/usr/bin/env python3
 """Применяет сохранённый профиль к рабочему столу Xfce: тема (светлая/тёмная) и обои."""
-import json, os, subprocess
+import json, os, re, subprocess
 p = os.path.expanduser("~/.config/amici/profile.json")
 try:
     s = json.load(open(p))
 except Exception:
     raise SystemExit(0)
-def x(*a):
-    try: return subprocess.run(["xfconf-query", *a], capture_output=True, text=True).stdout
-    except Exception: return ""
+
+def run(*a):
+    try:
+        return subprocess.run(a, capture_output=True, text=True).stdout
+    except Exception:
+        return ""
+
+def xf(*a):
+    return run("xfconf-query", *a)
+
 dark = s.get("theme", "dark") == "dark"
-x("-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "Adwaita-dark" if dark else "Adwaita")
+xf("-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "Adwaita-dark" if dark else "Adwaita")
 wp = ["aurora", "sunset", "ocean", "amber"][int(s.get("wallpaper", 0)) % 4]
 img = "/usr/share/backgrounds/amici/%s.png" % wp
-for prop in x("-c", "xfce4-desktop", "-l").splitlines():
-    if prop.endswith("/last-image"):
-        x("-c", "xfce4-desktop", "-p", prop, "-s", img)
+# имена мониторов из xrandr + запасные варианты
+names = set(re.findall(r"^(\S+) connected", run("xrandr", "--query"), re.M))
+names |= {"0", "eDP-1", "DSI-1", "Virtual-1", "HDMI-1"}
+props = {"/backdrop/screen0/monitor%s/workspace0/last-image" % n for n in names}
+props |= {l for l in xf("-c", "xfce4-desktop", "-l").splitlines() if l.endswith("/last-image")}
+for prop in sorted(props):
+    xf("-c", "xfce4-desktop", "-p", prop, "-n", "-t", "string", "-s", img)
+    xf("-c", "xfce4-desktop", "-p", prop.replace("last-image", "image-style"), "-n", "-t", "int", "-s", "5")
+run("xfdesktop", "--reload")

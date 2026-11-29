@@ -17,7 +17,7 @@ def api_base():
         return "https://amici.pythonanywhere.com/api/v1"
 
 def remote(method, path, data=None, auth=True):
-    h = {"Content-Type": "application/json"}
+    h = {"Content-Type": "application/json", "User-Agent": "AmiciOS/0.2.1 (Linux)"}
     if auth and TOKEN.exists():
         h["Authorization"] = "Token " + TOKEN.read_text().strip()
     body = json.dumps(data).encode() if data is not None else None

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" -eq 0 ] || { echo "Запусти от root: sudo ./build.sh"; exit 1; }
-VER="${AMICI_VERSION:-0.3.0}"
+VER="${AMICI_VERSION:-0.4.0}"
 apt-get update
 apt-get install -y live-build debootstrap xorriso squashfs-tools mtools dosfstools \
   grub-efi-ia32-bin grub-efi-amd64-bin grub-pc-bin
@@ -25,6 +25,15 @@ fi
 lb clean || true
 lb config
 lb build
+ISO=$(ls -1 ./*.iso | head -1)
+# Меню загрузки Amici с пунктом «Установить»: правим дерево ISO и пересобираем образ
+cp "$ISO" "$ISO.orig"
+if tools/patch-tree.sh binary && rm -f "$ISO" .build/binary_iso && lb binary_iso && ls ./*.iso >/dev/null 2>&1; then
+  rm -f "$ISO.orig"; echo "Меню Amici добавлено в образ"
+else
+  echo "ВНИМАНИЕ: свое меню загрузки добавить не удалось, оставляю стандартное"
+  rm -f ./*.iso; mv "$ISO.orig" "$ISO"
+fi
 mkdir -p output
 mv ./*.iso "output/amici-os-$VER.iso"
 tools/make-ia32.sh || echo "ВНИМАНИЕ: bootia32.efi не собрался, образ всё равно готов"

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Запуск рабочего стола Amici: локальный сервер, оболочка, мастер или установщик.
+export WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
+if ! curl -fs http://127.0.0.1:8765/ping >/dev/null 2>&1; then
+  nohup python3 /usr/local/lib/amici/local_server.py >/tmp/amici-local.log 2>&1 &
+  sleep 1
+fi
+python3 /usr/local/bin/amici-shell >/tmp/amici-shell.log 2>&1 &
+SH=$!
+sleep 7
+if ! kill -0 "$SH" 2>/dev/null; then
+  python3 /usr/local/bin/amici-notice "Оболочка Amici не запустилась" /tmp/amici-shell.log &
+  exit 1
+fi
+if grep -q 'amici.install' /proc/cmdline 2>/dev/null; then
+  curl -s -X POST -H 'X-Amici-Local: 1' http://127.0.0.1:8765/api/launch -d '{"app":"install"}' >/dev/null 2>&1
+else
+  /usr/local/bin/amici-firstrun &
+fi
+wait "$SH"

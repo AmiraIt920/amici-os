@@ -1,0 +1,12 @@
+Window.SetBackgroundTopColor(0.043, 0.059, 0.141);
+Window.SetBackgroundBottomColor(0.043, 0.059, 0.141);
+orb.image = Image("orb.png");
+orb.sprite = Sprite(orb.image);
+orb.sprite.SetX(Window.GetWidth() / 2 - orb.image.GetWidth() / 2);
+orb.sprite.SetY(Window.GetHeight() / 2 - orb.image.GetHeight() / 2);
+t = 0;
+fun refresh_callback() {
+    t = t + 1;
+    orb.sprite.SetOpacity(0.7 + 0.3 * Math.Sin(t / 12));
+}
+Plymouth.SetRefreshFunction(refresh_callback);

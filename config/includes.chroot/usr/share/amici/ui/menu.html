@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Меню</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Segoe UI",Roboto,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+body{background:linear-gradient(160deg,#241f52,#13112f 60%,#0e0d26);border:1px solid rgba(255,255,255,.28);display:flex;flex-direction:column;padding:16px}
+#q{width:100%;padding:12px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-size:15px;outline:0;margin-bottom:10px}
+#q::placeholder{color:#fff;opacity:.6}
+#list{flex:1;overflow:auto;padding-right:4px}
+h3{margin:12px 0 6px;font-size:12px;font-weight:500;letter-spacing:.6px;text-transform:uppercase;opacity:.65}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.t{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;font:inherit;font-size:12px;padding:10px 4px;border-radius:16px;cursor:pointer;text-align:center}
+.t:hover{background:rgba(255,255,255,.14)}
+.ic{width:44px;height:44px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:500}
+.f{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.15);font-size:14px}
+.f span{flex:1;opacity:.8}
+.b{font:inherit;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:7px 14px;font-size:13px;cursor:pointer}
+</style></head><body>
+<input id="q" placeholder="Найти приложение или раздел">
+<div id="list"></div>
+<div class="f"><span id="who">Профиль Amici</span><button class="b" data-a="app:login">Профиль</button><button class="b" data-a="pw:reboot">Перезагрузка</button><button class="b" data-a="pw:poweroff">Выключить</button></div>
+<script>
+var C=[
+['Интернет',[['Браузер','#e29a3f','Б','app:browser'],['Wi‑Fi','#00a8d8','W','app:wifi']]],
+['Общение',[['Лента','#7c5cff','Л','web:/'],['Чаты','#5b8def','Ч','web:/'],['Люди','#00a8d8','Л','web:/user/friends/'],['Группы','#3fb88a','Г','web:/user/groups/'],['Воспоминания','#e29a3f','В','web:/memories/']]],
+['Развлечения',[['Игры','#e29a3f','И','web:/minigames/'],['Радио','#5a5f8a','Р','web:/radio/'],['Караоке','#d9509b','К','web:/karaoke/'],['Знакомства','#ff6ec7','З','web:/dating/'],['Квесты','#a855f7','Кв','web:/quest/'],['Галерея','#3fb88a','Г','web:/gallery/']]],
+['Путешествия',[['Маршруты','#00a8d8','М','web:/travel/'],['Поездки','#3fb88a','П','web:/rides/']]],
+['Жизнь',[['Здоровье','#e24b4a','З','web:/vita/'],['Финансы','#2f9e6e','Ф','web:/finance/'],['Объявления','#d9509b','О','web:/classifieds/'],['Опросы','#5b8def','О','web:/polls/']]],
+['Система',[['Файлы','#7c5cff','Ф','app:files'],['Терминал','#5a5f8a','Т','app:terminal'],['Драйверы','#3fb88a','Д','app:drivers'],['Обновления','#2f9e6e','↻','app:updates'],['Настройки','#d9509b','Н','app:settings'],['Установить Amici','#ff6ec7','⬇','app:install']]],
+['О нас',[['Об Amici','#7c5cff','A','web:/user/about/'],['Профиль на сайте','#5a5f8a','П','web:/user/profile/']]]];
+function api(m,p,b){return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Amici-Local':'1'},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json()}).catch(function(){return{}})}
+function draw(f){f=(f||'').toLowerCase();document.getElementById('list').innerHTML=C.map(function(c){var it=c[1].filter(function(x){return !f||x[0].toLowerCase().indexOf(f)>-1||c[0].toLowerCase().indexOf(f)>-1});
+ return it.length?'<h3>'+c[0]+'</h3><div class="g">'+it.map(function(x){return '<button class="t" data-a="'+x[3]+'"><span class="ic" style="background:'+x[1]+'">'+x[2]+'</span>'+x[0]+'</button>'}).join('')+'</div>':''}).join('')}
+function run(a){var k=a.split(':'),t=k[0],v=a.slice(t.length+1);
+ if(t=='pw'){if(confirm(v=='poweroff'?'Выключить компьютер?':'Перезагрузить?'))api('POST','/api/power',{action:v});return}
+ api('POST','/api/menu',{action:'close'});
+ if(t=='app')api('POST','/api/launch',{app:v});else if(t=='web')api('POST','/api/web',{path:v})}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(b)run(b.dataset.a)});
+var q=document.getElementById('q');q.oninput=function(){draw(q.value)};
+document.addEventListener('keydown',function(e){if(e.key=='Escape')api('POST','/api/menu',{action:'close'})});
+window.addEventListener('focus',function(){q.value='';draw();q.focus()});
+api('GET','/api/me').then(function(m){if(m&&m.username)document.getElementById('who').textContent='Профиль: '+m.username});
+draw();
+</script></body></html>

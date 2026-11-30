@@ -1,0 +1,7 @@
+#!/bin/sh
+# Ставит заставку Amici вместо заставки Debian (если plymouth есть в образе)
+command -v plymouth-set-default-theme >/dev/null 2>&1 || exit 0
+[ -d /usr/share/plymouth/themes/amici ] || exit 0
+plymouth-set-default-theme amici || exit 0
+update-initramfs -u || true
+exit 0

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Драйверы Amici
+Exec=/usr/local/bin/amici-open drivers.html "Драйверы Amici" 760 560
+Icon=preferences-system
+Categories=System;Settings;

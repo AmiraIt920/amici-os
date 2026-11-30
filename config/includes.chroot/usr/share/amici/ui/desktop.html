@@ -1,0 +1,70 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Amici</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Segoe UI",Roboto,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+#wp{position:fixed;inset:0;background:#0b0f24 center/cover no-repeat;transition:background-image .6s}
+.glass{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:22px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 14px 40px rgba(8,6,30,.3)}
+body.light .glass{background:rgba(255,255,255,.62);color:#1d1b2e;border-color:rgba(40,30,100,.2)}
+#top{position:fixed;left:16px;right:16px;top:10px;height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 18px;font-size:14px}
+.pn{box-sizing:border-box;position:fixed;top:56px;max-height:58vh;overflow:auto;padding:12px;font-size:13px;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+#lf{left:10px;width:280px}#lf.hid{transform:translateX(-254px)}
+#rf{right:10px;width:210px}#rf.hid{transform:translateX(184px)}
+.tab{position:absolute;top:10px;width:26px;text-align:center;font-size:20px;opacity:.9;cursor:pointer}
+#lf .tab{right:0}#rf .tab{left:0}
+.bd{transition:opacity .3s}.pn.hid .bd{opacity:0}
+.ph{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px;cursor:pointer}
+.ph b{background:#29c47a;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;font-weight:500}
+.it{padding:9px 11px;border-radius:14px;background:rgba(255,255,255,.12);margin-bottom:8px;line-height:1.35}
+.it small{opacity:.75;display:block;margin-top:3px}
+.fr{display:flex;align-items:center;gap:8px;padding:5px 0}
+.fav{position:relative;width:28px;height:28px;border-radius:50%;flex:none}
+.fav i{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;border:1.5px solid #fff}
+.btn{font:inherit;color:inherit;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);border-radius:16px;padding:7px 14px;cursor:pointer;font-size:13px}
+.stk{position:fixed;width:168px;min-height:130px;border-radius:3px 3px 22px 3px;color:#3a3320;box-shadow:0 14px 26px rgba(0,0,0,.3);font-family:'Segoe Print','Bradley Hand','Comic Sans MS',cursive;font-size:16px;line-height:1.35}
+.stk::before{content:'';position:absolute;left:50%;top:-9px;width:56px;height:17px;margin-left:-28px;background:rgba(255,255,255,.55);transform:rotate(-2deg)}
+.sh{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 0;cursor:grab;opacity:0;transition:opacity .2s}
+.stk:hover .sh{opacity:1}
+.sc{display:flex;gap:6px}.sc i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.25);cursor:pointer}
+.sh b{cursor:pointer;font-family:sans-serif;font-weight:400;font-size:19px;line-height:1}
+.sb{padding:6px 14px 26px;outline:0;min-height:80px;user-select:text;-webkit-user-select:text;cursor:text;white-space:pre-wrap}
+#hint{position:fixed;left:0;right:0;bottom:100px;text-align:center;font-size:13px;opacity:.55}
+</style></head><body>
+<div id="wp"></div>
+<div id="top" class="glass"><b style="font-weight:500">Amici</b><span id="me"></span><span id="clk"></span></div>
+<div id="lf" class="pn glass hid"><span class="tab" id="lt">›</span><div class="bd"><div class="ph" id="lh">Лента</div><div id="fd"><div class="it">Загрузка…</div></div></div></div>
+<div id="rf" class="pn glass hid"><span class="tab" id="rt">‹</span><div class="bd"><div class="ph" id="rh">Друзья <b id="fc">0</b></div><div id="fl"></div></div></div>
+<div id="sk"></div>
+<div id="hint">Двойной клик по столу создаёт стикер</div>
+<script>
+var $=function(i){return document.getElementById(i)};
+function api(m,p,b){return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Amici-Local':'1'},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).catch(function(){return{ok:false,j:{}}})}
+var WP=['aurora','sunset','ocean','amber'];
+function prof(){api('GET','/api/profile').then(function(r){var s=r.j||{};document.body.classList.toggle('light',s.theme=='light');$('wp').style.backgroundImage="url('/wp/"+WP[(+s.wallpaper||0)%4]+".png')"})}
+function tick(){var d=new Date();$('clk').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function esc(t){return String(t==null?'':t).replace(/</g,'&lt;')}
+function loginCard(){return '<div class="it">Войди в профиль Amici, чтобы увидеть данные<br><button class="btn" id="lg" style="margin-top:8px">Войти</button></div>'}
+function net(){api('GET','/api/me').then(function(r){
+ if(!r.ok){$('me').textContent='';$('fd').innerHTML=loginCard();$('fl').innerHTML='';$('fc').textContent='0';var b=$('lg');if(b)b.onclick=function(){api('POST','/api/launch',{app:'login'})};return}
+ $('me').textContent=r.j.username||'';
+ api('GET','/api/feed').then(function(f){var a=Array.isArray(f.j)?f.j:(f.j.results||[]);
+  $('fd').innerHTML=a.length?a.slice(0,8).map(function(p){var u=p.author||p.user||{};return '<div class="it">'+esc(p.content||p.text||p.body||'')+'<small>'+esc(u.username||p.username||'')+(p.likes_count!=null?' · нравится '+p.likes_count:'')+'</small></div>'}).join(''):'<div class="it">Пока нет записей</div>'});
+ api('GET','/api/friends').then(function(f){var a=Array.isArray(f.j)?f.j:(f.j.results||[]);$('fc').textContent=a.length;
+  $('fl').innerHTML=a.map(function(x,i){var on=x.is_online;return '<div class="fr"><div class="fav" style="background:hsl('+(i*67+200)+',70%,60%)"><i style="background:'+(on?'#29c47a':'#9aa0ac')+'"></i></div>'+esc(x.username||x.name||'друг')+'</div>'}).join('')||'<div class="it">Друзей пока нет</div>'})})}
+function pan(id,t,a,b){var el=$(id);el.addEventListener('click',function(e){if(el.classList.contains('hid')||e.target.closest('.ph,.tab')){el.classList.toggle('hid');$(t).textContent=el.classList.contains('hid')?a:b}})}
+pan('lf','lt','›','‹');pan('rf','rt','‹','›');
+// стикеры
+var COL=['#fff176','#ffb3d1','#a5d8ff','#b9f6ca'],ST=[],z=1,drag=null,tm;
+function save(){clearTimeout(tm);tm=setTimeout(function(){api('POST','/api/stickers',{items:ST})},500)}
+function draw(){$('sk').innerHTML='';ST.forEach(function(s,i){var e=document.createElement('div');e.className='stk';e.dataset.i=i;e.style.cssText='left:'+s.x+'px;top:'+s.y+'px;background:'+COL[s.c%4]+';transform:rotate('+((i%3)-1)*2+'deg);z-index:'+(++z);
+ e.innerHTML='<div class="sh"><span class="sc">'+COL.map(function(k,j){return '<i data-c="'+j+'" style="background:'+k+'"></i>'}).join('')+'</span><b data-x>×</b></div><div class="sb" contenteditable="true" spellcheck="false">'+esc(s.t)+'</div>';$('sk').appendChild(e)})}
+$('sk').addEventListener('pointerdown',function(ev){var e=ev.target.closest('.stk');if(!e)return;var i=+e.dataset.i;e.style.zIndex=++z;
+ if(ev.target.closest('[data-x]')){ST.splice(i,1);draw();save();return}
+ var c=ev.target.closest('[data-c]');if(c){ST[i].c=+c.dataset.c;e.style.background=COL[ST[i].c];save();return}
+ if(ev.target.closest('.sh'))drag={e:e,i:i,x:ev.clientX,y:ev.clientY,l:ST[i].x,t:ST[i].y}});
+$('sk').addEventListener('input',function(ev){var e=ev.target.closest('.stk');if(e){ST[+e.dataset.i].t=ev.target.innerText;save()}});
+window.addEventListener('pointermove',function(ev){if(!drag)return;ST[drag.i].x=drag.l+ev.clientX-drag.x;ST[drag.i].y=Math.max(50,drag.t+ev.clientY-drag.y);drag.e.style.left=ST[drag.i].x+'px';drag.e.style.top=ST[drag.i].y+'px'});
+window.addEventListener('pointerup',function(){if(drag){save();drag=null}});
+document.body.addEventListener('dblclick',function(ev){if(ev.target.id!='wp'&&ev.target!==document.body)return;ST.push({x:Math.max(0,ev.clientX-80),y:Math.max(50,ev.clientY-20),c:ST.length%4,t:''});draw();save()});
+api('GET','/api/stickers').then(function(r){ST=(r.j&&r.j.items)||[];if(!ST.length)ST=[{x:360,y:120,c:0,t:'Добро пожаловать в Amici'},{x:560,y:200,c:1,t:'Двойной клик по столу создаёт новый стикер'}];draw()});
+prof();setInterval(prof,4000);tick();setInterval(tick,20000);net();setInterval(net,60000);
+setTimeout(function(){$('hint').style.display='none'},15000);
+</script></body></html>

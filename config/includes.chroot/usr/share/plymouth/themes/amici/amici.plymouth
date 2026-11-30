@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Amici
+Description=Заставка загрузки Amici
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/amici
+ScriptFile=/usr/share/plymouth/themes/amici/amici.script

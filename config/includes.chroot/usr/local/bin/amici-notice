@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Показывает окно с причиной, если оболочка Amici не запустилась."""
+import sys, gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+title = sys.argv[1] if len(sys.argv) > 1 else "Amici"
+log = ""
+if len(sys.argv) > 2:
+    try:
+        log = open(sys.argv[2], errors="replace").read()[-1200:]
+    except OSError:
+        pass
+d = Gtk.MessageDialog(text=title, message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.OK)
+d.format_secondary_text("Открыт запасной рабочий стол.\n\n" + log)
+d.run()

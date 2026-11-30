@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Окно Amici: показывает страницу интерфейса. Использование: amici-webview URL [заголовок] [ширина] [высота]"""
+import sys, gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("WebKit2", "4.1")
+from gi.repository import Gtk, WebKit2
+url = sys.argv[1]
+title = sys.argv[2] if len(sys.argv) > 2 else "Amici"
+w = int(sys.argv[3]) if len(sys.argv) > 3 else 900
+h = int(sys.argv[4]) if len(sys.argv) > 4 else 620
+win = Gtk.Window(title=title)
+win.set_default_size(w, h)
+win.connect("destroy", Gtk.main_quit)
+view = WebKit2.WebView()
+view.load_uri(url)
+# страница просит закрыть окно, поставив заголовок __close__
+view.connect("notify::title", lambda v, _p: Gtk.main_quit() if v.get_title() == "__close__" else None)
+win.add(view)
+win.show_all()
+Gtk.main()

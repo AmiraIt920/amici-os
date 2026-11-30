@@ -1,4 +1,0 @@
-#!/bin/sh
-# Мастер первого запуска: показывается один раз, пока нет сохранённого профиля
-[ -f "$HOME/.config/amici/profile.json" ] && exit 0
-exec /usr/local/bin/amici-open firstrun.html "Добро пожаловать в Amici" 1000 660

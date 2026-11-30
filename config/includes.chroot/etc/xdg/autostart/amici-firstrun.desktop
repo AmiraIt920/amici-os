@@ -1,5 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Первый запуск Amici
-Exec=/usr/local/bin/amici-firstrun
-X-GNOME-Autostart-enabled=true

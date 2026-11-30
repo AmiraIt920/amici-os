@@ -1,8 +1,0 @@
-#!/bin/sh
-# Снимок Btrfs перед обновлением, не чаще раза в час
-[ "$(findmnt -no FSTYPE / 2>/dev/null)" = "btrfs" ] || exit 0
-command -v snapper >/dev/null 2>&1 || exit 0
-STAMP=/run/amici-snapshot.stamp
-if [ -f "$STAMP" ] && [ $(( $(date +%s) - $(stat -c %Y "$STAMP") )) -lt 3600 ]; then exit 0; fi
-snapper -c root create -c number -d "amici: перед обновлением" >/dev/null 2>&1 || true
-touch "$STAMP"

@@ -1,7 +1,0 @@
-#!/bin/sh
-# Для окна «Обновления»: печатает версию и число доступных обновлений
-VER=$(cat /etc/amici-release 2>/dev/null || echo "?")
-apt-get update -qq >/dev/null 2>&1 || true
-N=$(apt-get -s upgrade 2>/dev/null | grep -c '^Inst ')
-echo "version=$VER"
-echo "updates=$N"

@@ -1,6 +1,0 @@
-[Desktop Entry]
-Name=Amici
-Comment=Рабочий стол Amici
-Exec=/usr/local/bin/amici-session
-Type=Application
-DesktopNames=Amici

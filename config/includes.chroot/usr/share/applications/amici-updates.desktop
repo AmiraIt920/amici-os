@@ -1,6 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Обновления Amici
-Exec=/usr/local/bin/amici-open updates.html "Обновления Amici" 760 560
-Icon=system-software-update
-Categories=System;Settings;

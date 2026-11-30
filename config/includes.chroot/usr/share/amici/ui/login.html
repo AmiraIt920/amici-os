@@ -5,6 +5,6 @@
 <script>
 function api(m,p,b){return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Amici-Local':'1'},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json()})}
 api('GET','/api/me').then(function(m){if(m.username){document.getElementById('s').textContent='Вы вошли как '+m.username;document.getElementById('lo').style.display='inline-block'}}).catch(function(){});
-document.getElementById('go').onclick=function(){var er=document.getElementById('er');er.style.display='none';api('POST','/api/login',{username:document.getElementById('u').value,password:document.getElementById('p').value}).then(function(r){if(!r.ok){er.textContent=r.detail||'Не удалось войти';er.style.display='inline-block';return}api('POST','/api/sync',{direction:'pull'}).then(function(){document.title='__close__'})})};
+document.getElementById('go').onclick=function(){var er=document.getElementById('er');er.style.display='none';api('POST','/api/login',{username:document.getElementById('u').value,password:document.getElementById('p').value}).then(function(r){if(!r.ok){er.textContent=r.detail||'Не удалось войти';er.style.display='inline-block';return}api('POST','/api/sync',{direction:'pull'}).then(function(x){if(!x.ok)return api('POST','/api/sync',{direction:'push'})}).then(function(){document.title='__close__'})})};
 document.getElementById('lo').onclick=function(){api('POST','/api/logout').then(function(){document.title='__close__'})};
 </script></body></html>

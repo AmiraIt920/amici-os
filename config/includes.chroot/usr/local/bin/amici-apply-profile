@@ -18,7 +18,9 @@ def xf(*a):
 
 dark = s.get("theme", "dark") == "dark"
 xf("-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "Adwaita-dark" if dark else "Adwaita")
-wp = ["aurora", "sunset", "ocean", "amber"][int(s.get("wallpaper", 0)) % 4]
+idx = s.get("wallpaper_local")
+idx = s.get("wallpaper", 0) if idx is None else idx
+wp = ["aurora", "sunset", "ocean", "amber"][int(idx) % 4]
 img = "/usr/share/backgrounds/amici/%s.png" % wp
 # имена мониторов из xrandr + запасные варианты
 names = set(re.findall(r"^(\S+) connected", run("xrandr", "--query"), re.M))

@@ -174,19 +174,34 @@ class H(BaseHTTPRequestHandler):
                 TOKEN.write_text(d["token"]); os.chmod(TOKEN, 0o600)
                 return self.send(200, {"ok": True, "user": d.get("user", {})})
             return self.send(401, {"ok": False, "detail": d.get("detail") or d.get("error") or "не удалось войти"})
+        if p == "/api/register":
+            data = {k: b.get(k, "") for k in ("username", "email", "password", "password2")}
+            data["first_name"] = data["last_name"] = ""
+            c, d = remote("POST", "/auth/register/", data, auth=False)
+            if c == 201 and d.get("token"):
+                TOKEN.write_text(d["token"]); os.chmod(TOKEN, 0o600)
+                return self.send(200, {"ok": True, "user": d.get("user", {})})
+            if c == 0:
+                return self.send(200, {"ok": False, "errors": {"detail": [d.get("detail", "нет связи с сервером")]}})
+            return self.send(200, {"ok": False, "errors": d})
         if p == "/api/logout":
             TOKEN.unlink(missing_ok=True)
             return self.send(200, {"ok": True})
         if p == "/api/sync":
+            local = json.loads(PROFILE.read_text()) if PROFILE.exists() else {}
             if b.get("direction") == "pull":
                 c, d = remote("GET", "/users/me/os-profile/")
                 if c == 200 and d.get("data"):
-                    PROFILE.write_text(json.dumps(d["data"], ensure_ascii=False))
+                    merged = dict(d["data"])
+                    # обои, выбранные на этом компьютере, остаются только здесь
+                    if local.get("wallpaper_local") is not None:
+                        merged["wallpaper_local"] = local["wallpaper_local"]
+                    PROFILE.write_text(json.dumps(merged, ensure_ascii=False))
                     apply_profile()
-                    return self.send(200, {"ok": True, "data": d["data"]})
+                    return self.send(200, {"ok": True, "data": merged})
                 return self.send(200, {"ok": False, "detail": "на сервере профиля пока нет"})
-            local = json.loads(PROFILE.read_text()) if PROFILE.exists() else {}
-            c, d = remote("PUT", "/users/me/os-profile/", {"data": local})
+            payload = {k: v for k, v in local.items() if k != "wallpaper_local"}
+            c, d = remote("PUT", "/users/me/os-profile/", {"data": payload})
             return self.send(200, {"ok": c == 200, "detail": d.get("detail", "")})
         if p == "/api/menu":
             import time

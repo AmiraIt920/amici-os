@@ -38,13 +38,13 @@ body.light .glass{background:rgba(255,255,255,.62);color:#1d1b2e;border-color:rg
 var $=function(i){return document.getElementById(i)};
 function api(m,p,b){return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Amici-Local':'1'},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).catch(function(){return{ok:false,j:{}}})}
 var WP=['aurora','sunset','ocean','amber'];
-function prof(){api('GET','/api/profile').then(function(r){var s=r.j||{};document.body.classList.toggle('light',s.theme=='light');$('wp').style.backgroundImage="url('/wp/"+WP[(+s.wallpaper||0)%4]+".png')"})}
+function prof(){api('GET','/api/profile').then(function(r){var s=r.j||{};document.body.classList.toggle('light',s.theme=='light');var wi=(s.wallpaper_local!=null)?s.wallpaper_local:(s.wallpaper||0);$('wp').style.backgroundImage="url('/wp/"+WP[(+wi||0)%4]+".png')"})}
 function tick(){var d=new Date();$('clk').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
 function esc(t){return String(t==null?'':t).replace(/</g,'&lt;')}
 function loginCard(){return '<div class="it">Войди в профиль Amici, чтобы увидеть данные<br><button class="btn" id="lg" style="margin-top:8px">Войти</button></div>'}
 function net(){api('GET','/api/me').then(function(r){
  if(!r.ok){$('me').textContent='';$('fd').innerHTML=loginCard();$('fl').innerHTML='';$('fc').textContent='0';var b=$('lg');if(b)b.onclick=function(){api('POST','/api/launch',{app:'login'})};return}
- $('me').textContent=r.j.username||'';
+ $('me').innerHTML=(r.j.avatar_url?'<img src="'+esc(r.j.avatar_url)+'" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:8px">':'')+esc(r.j.username||'');
  api('GET','/api/feed').then(function(f){var a=Array.isArray(f.j)?f.j:(f.j.results||[]);
   $('fd').innerHTML=a.length?a.slice(0,8).map(function(p){var u=p.author||p.user||{};return '<div class="it">'+esc(p.content||p.text||p.body||'')+'<small>'+esc(u.username||p.username||'')+(p.likes_count!=null?' · нравится '+p.likes_count:'')+'</small></div>'}).join(''):'<div class="it">Пока нет записей</div>'});
  api('GET','/api/friends').then(function(f){var a=Array.isArray(f.j)?f.j:(f.j.results||[]);$('fc').textContent=a.length;

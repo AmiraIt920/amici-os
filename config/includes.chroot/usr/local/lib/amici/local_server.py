@@ -9,6 +9,20 @@ UI = Path("/usr/share/amici/ui")
 CFG = Path.home() / ".config" / "amici"
 PROFILE, TOKEN = CFG / "profile.json", CFG / "token"
 HW = Path("/var/lib/amici/hw-status.json")
+STICKERS = CFG / "stickers.json"
+WALLS = {"aurora", "sunset", "ocean", "amber"}
+OPEN = "/usr/local/bin/amici-open"
+APPS = {
+    "files": ["thunar"],
+    "browser": ["firefox-esr"],
+    "terminal": ["xfce4-terminal"],
+    "wifi": [OPEN, "network.html", "Wi-Fi", "560", "620"],
+    "drivers": [OPEN, "drivers.html", "Драйверы Amici", "760", "560"],
+    "updates": [OPEN, "updates.html", "Обновления Amici", "760", "560"],
+    "login": [OPEN, "login.html", "Профиль Amici", "560", "440"],
+    "settings": [OPEN, "settings.html", "Настройки Amici", "640", "520"],
+    "install": ["sh", "-c", "command -v calamares_polkit >/dev/null 2>&1 && exec calamares_polkit || exec sudo -E calamares"],
+}
 
 def api_base():
     try:
@@ -38,6 +52,22 @@ def apply_profile():
         subprocess.Popen(["/usr/local/bin/amici-apply-profile"])
     except OSError:
         pass
+
+def wifi_list():
+    import re
+    code, out = sh(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list"])
+    nets, cur = {}, ""
+    for line in out.splitlines():
+        parts = re.split(r"(?<!\\):", line)
+        if len(parts) < 4 or not parts[1]:
+            continue
+        ssid = parts[1].replace("\\:", ":")
+        item = {"ssid": ssid, "signal": int(parts[2] or 0), "security": parts[3] not in ("", "--"), "inuse": parts[0] == "*"}
+        if item["inuse"]:
+            cur = ssid
+        if ssid not in nets or item["signal"] > nets[ssid]["signal"]:
+            nets[ssid] = item
+    return {"current": cur, "networks": sorted(nets.values(), key=lambda x: -x["signal"])}
 
 def sh(cmd):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
@@ -92,6 +122,19 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/friends":
             c, d = remote("GET", "/friends/")
             return self.send(200 if c == 200 else 401, d)
+        if p.startswith("/wp/"):
+            n = p[4:].replace(".png", "")
+            f = Path("/usr/share/backgrounds/amici/%s.png" % n)
+            if n in WALLS and f.is_file():
+                return self.send(200, f.read_bytes(), "image/png")
+            return self.send(404, {"detail": "not found"})
+        if p == "/api/stickers":
+            return self.send(200, json.loads(STICKERS.read_text()) if STICKERS.exists() else {"items": []})
+        if p == "/api/wifi":
+            return self.send(200, wifi_list())
+        if p == "/api/feed":
+            c, d = remote("GET", "/feed/")
+            return self.send(200 if c == 200 else 401, d)
         return self.send(404, {"detail": "not found"})
 
     def do_POST(self):
@@ -130,6 +173,29 @@ class H(BaseHTTPRequestHandler):
             local = json.loads(PROFILE.read_text()) if PROFILE.exists() else {}
             c, d = remote("PUT", "/users/me/os-profile/", {"data": local})
             return self.send(200, {"ok": c == 200, "detail": d.get("detail", "")})
+        if p == "/api/stickers":
+            STICKERS.write_text(json.dumps({"items": b.get("items", [])[:60]}, ensure_ascii=False))
+            return self.send(200, {"ok": True})
+        if p == "/api/launch":
+            cmd = APPS.get(b.get("app"))
+            if not cmd:
+                return self.send(400, {"detail": "неизвестное приложение"})
+            try:
+                subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError as e:
+                return self.send(200, {"ok": False, "detail": str(e)})
+            return self.send(200, {"ok": True})
+        if p == "/api/power":
+            if b.get("action") in ("reboot", "poweroff"):
+                subprocess.Popen(["systemctl", b["action"]])
+                return self.send(200, {"ok": True})
+            return self.send(400, {"detail": "неверное действие"})
+        if p == "/api/wifi/connect":
+            cmd = ["nmcli", "dev", "wifi", "connect", str(b.get("ssid", ""))]
+            if b.get("password"):
+                cmd += ["password", str(b["password"])]
+            code, out = sh(cmd)
+            return self.send(200, {"ok": code == 0, "detail": "" if code == 0 else out.strip()[-200:]})
         return self.send(404, {"detail": "not found"})
 
 if __name__ == "__main__":

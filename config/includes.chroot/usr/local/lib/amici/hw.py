@@ -34,6 +34,26 @@ def dmi(name):
     except OSError:
         return "?"
 
+def devices():
+    out, devs, cur = run(["lspci", "-nnk"]).stdout, [], None
+    for line in out.splitlines():
+        if line and not line[0].isspace():
+            cur = {"name": line.split(" ", 1)[1] if " " in line else line, "driver": ""}
+            devs.append(cur)
+        elif "Kernel driver in use:" in line and cur is not None:
+            cur["driver"] = line.split(":", 1)[1].strip()
+    base = "/sys/bus/sdio/devices"
+    if os.path.isdir(base):
+        for d in sorted(os.listdir(base)):
+            try:
+                ven = open("%s/%s/vendor" % (base, d)).read().strip()
+                dev = open("%s/%s/device" % (base, d)).read().strip()
+            except OSError:
+                continue
+            drv = os.path.basename(os.path.realpath("%s/%s/driver" % (base, d))) if os.path.exists("%s/%s/driver" % (base, d)) else ""
+            devs.append({"name": "SDIO %s:%s" % (ven, dev), "driver": drv})
+    return devs
+
 def scan():
     log = run(["dmesg"]).stdout
     files = set(re.findall(r"Direct firmware load for (\S+) failed", log))
@@ -51,7 +71,7 @@ def scan():
         fw = "BIOS"
     net = run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "dev"]).stdout.strip().splitlines()
     return {"time": int(time.time()), "model": dmi("sys_vendor") + " " + dmi("product_name"),
-            "firmware": fw, "items": items, "unknown": unknown, "network": net, "restart_needed": False}
+            "firmware": fw, "devices": devices(), "items": items, "unknown": unknown, "network": net, "restart_needed": False}
 
 def save(st):
     os.makedirs(os.path.dirname(STATUS), exist_ok=True)

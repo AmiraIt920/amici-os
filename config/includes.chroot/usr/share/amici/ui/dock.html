@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Dock</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Segoe UI",Roboto,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+body{background:linear-gradient(180deg,rgba(26,22,60,.96),rgba(14,12,36,.98));display:flex;align-items:center;justify-content:center;gap:6px;border-top:1px solid rgba(255,255,255,.18)}
+.d{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:#fff;font:inherit;font-size:11px;padding:6px 10px;border-radius:16px;cursor:pointer;opacity:.92;transition:transform .2s,background .2s}
+.d:hover{background:rgba(255,255,255,.14);transform:translateY(-3px)}
+.ic{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:500}
+.orb{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cdbfff 35%,#7c5cff 75%);box-shadow:0 0 28px rgba(160,140,255,.9),0 0 60px rgba(124,92,255,.5);margin:0 12px;border:0;cursor:pointer}
+#pm{position:fixed;right:14px;bottom:90px;display:none}
+</style></head><body>
+<script>
+var A=[['files','Файлы','#7c5cff','Ф'],['browser','Браузер','#e29a3f','Б'],['terminal','Терминал','#5a5f8a','Т'],['wifi','Wi‑Fi','#00a8d8','W'],'orb',['drivers','Драйверы','#3fb88a','Д'],['updates','Обновления','#2f9e6e','↻'],['settings','Настройки','#d9509b','Н'],['install','Установить','#ff6ec7','⬇'],['power','Питание','#e24b4a','⏻']];
+function api(m,p,b){return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Amici-Local':'1'},body:b?JSON.stringify(b):undefined}).catch(function(){})}
+document.body.innerHTML=A.map(function(a){return a=='orb'?'<button class="orb" data-a="login" title="Профиль Amici"></button>':'<button class="d" data-a="'+a[0]+'"><span class="ic" style="background:'+a[2]+'">'+a[3]+'</span>'+a[1]+'</button>'}).join('');
+document.body.onclick=function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;
+ if(a=='power'){if(confirm('Выключить компьютер?'))api('POST','/api/power',{action:'poweroff'});else if(confirm('Перезагрузить?'))api('POST','/api/power',{action:'reboot'});return}
+ api('POST','/api/launch',{app:a})};
+</script></body></html>

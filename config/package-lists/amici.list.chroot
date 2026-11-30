@@ -69,3 +69,7 @@ gir1.2-webkit2-4.1
 gnome-themes-extra
 xfconf
 locales
+# --- v0.3: сессия Amici ---
+openbox
+firefox-esr
+network-manager-gnome

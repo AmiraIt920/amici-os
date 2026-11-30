@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Оболочка Amici: слой рабочего стола (обои, стикеры, панели друзей и ленты) и док внизу."""
+import os
+os.environ.setdefault("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
+os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+import gi
+gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); gi.require_version("WebKit2", "4.1")
+from gi.repository import Gtk, Gdk, WebKit2
+
+BASE = "http://127.0.0.1:8765/ui/"
+DOCK_H = 84
+
+def make(url, hint, x, y, w, h, below=False, above=False):
+    win = Gtk.Window()
+    win.set_decorated(False)
+    win.set_type_hint(hint)
+    win.set_skip_taskbar_hint(True)
+    win.set_skip_pager_hint(True)
+    win.set_resizable(False)
+    win.set_default_size(w, h)
+    win.set_size_request(w, h)
+    if below: win.set_keep_below(True)
+    if above: win.set_keep_above(True)
+    view = WebKit2.WebView()
+    view.get_settings().set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+    view.load_uri(url)
+    view.set_size_request(w, h)
+    win.add(view)
+    win.show_all()
+    win.move(x, y)
+    win.resize(w, h)
+    return win
+
+disp = Gdk.Display.get_default()
+mon = disp.get_primary_monitor() or disp.get_monitor(0)
+g = mon.get_geometry()
+make(BASE + "desktop.html", Gdk.WindowTypeHint.DESKTOP, g.x, g.y, g.width, g.height, below=True)
+make(BASE + "dock.html", Gdk.WindowTypeHint.DOCK, g.x, g.y + g.height - DOCK_H, g.width, DOCK_H, above=True)
+Gtk.main()

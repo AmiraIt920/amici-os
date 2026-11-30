@@ -7,7 +7,8 @@ function api(m,p){return fetch(p,{method:m,headers:{'X-Amici-Local':'1'}}).then(
 function show(d){document.getElementById('m').textContent=(d.model||'')+' · '+(d.firmware||'');
 var h=(d.items||[]).map(function(i){return '<div class="row"><span>'+i.package+'<br><small>'+i.file+'</small></span><span class="'+(i.installed?'ok':'warn')+'">'+(i.installed?'установлен':'не хватает')+'</span></div>'}).join('');
 h+=(d.unknown||[]).map(function(f){return '<div class="row"><span>Неизвестная прошивка<br><small>'+f+'</small></span><span class="warn">нужен разбор</span></div>'}).join('');
-if(!h)h='<div class="row">Недостающих драйверов не найдено</div>';
+if(!h)h='<div class="row">Недостающих прошивок не найдено</div>';
+if((d.devices||[]).length){h+='<div style="opacity:.75;font-size:13px;margin:14px 0 8px">Устройства и драйверы</div>'+d.devices.map(function(x){return '<div class="row"><span>'+x.name.replace(/</g,'&lt;')+'</span><span class="'+(x.driver?'ok':'warn')+'">'+(x.driver||'нет драйвера')+'</span></div>'}).join('')}
 if(d.restart_needed)h+='<div class="row">Для применения нужна перезагрузка</div>';
 document.getElementById('b').innerHTML=h;document.getElementById('lg').textContent=d.log||''}
 api('GET','/api/hw').then(show);

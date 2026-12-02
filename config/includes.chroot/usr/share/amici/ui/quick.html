@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Быстрые настройки</title><script src="/ui/icons.js"></script><script src="/ui/theme.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans",sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+body{background:linear-gradient(160deg,#262158,#14122f 60%,#0e0d26);border:1px solid rgba(255,255,255,.28);padding:16px;display:flex;flex-direction:column;gap:12px}
+h2{margin:0;font-size:17px;font-weight:500}
+.r{display:flex;align-items:center;gap:12px;font-size:14px}
+.r .l{flex:1;opacity:.9}
+input[type=range]{flex:1;accent-color:#5fe08c}
+.b{font:inherit;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:8px 14px;font-size:13px;cursor:pointer}
+.b.on{background:#5fe08c;color:#0e2b1a;border-color:#5fe08c}
+.card{background:rgba(255,255,255,.08);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:12px}
+small{opacity:.7}
+</style></head><body>
+<h2>Быстрые настройки</h2>
+<div class="card">
+ <div class="r"><span id="bi"></span><span class="l" id="bt">Батарея</span></div>
+ <div class="r"><span id="wi"></span><span class="l" id="wt">Сеть</span><button class="b" id="wb">Wi‑Fi</button></div>
+</div>
+<div class="card">
+ <div class="r"><button class="b" id="mt" style="padding:4px;border-radius:12px"></button><input type="range" id="vol" min="0" max="100"><span id="vp" style="width:38px;text-align:right">0</span></div>
+ <div class="r"><span id="si"></span><input type="range" id="br" min="5" max="100"><span id="bp" style="width:38px;text-align:right">0</span></div>
+ <small id="ms"></small>
+</div>
+<div class="r"><span class="l">Системные звуки</span><button class="b" id="sd">Вкл</button></div>
+<div class="r"><button class="b" id="st" style="flex:1">Настройки</button></div>
+<div class="r"><button class="b" id="rb" style="flex:1">Перезагрузка</button><button class="b" id="po" style="flex:1">Выключить</button></div>
+<script>
+function $(i){return document.getElementById(i)}
+$('mt').innerHTML=ICON('volume',30);$('bi').innerHTML=ICON('battery',30);$('wi').innerHTML=ICON('wifi',30);$('si').innerHTML=ICON('sun',30);
+var vt,bt;
+function load(){
+ api('GET','/api/volume').then(function(v){if(v.ok){$('vol').value=v.volume;$('vp').textContent=v.volume;$('mt').innerHTML=ICON(v.muted?'mute':'volume',30);$('ms').textContent=''}else{$('ms').textContent=v.detail||'Звук недоступен'}});
+ api('GET','/api/brightness').then(function(v){if(v.ok){$('br').value=v.brightness;$('bp').textContent=v.brightness}else{$('br').disabled=true}});
+ api('GET','/api/battery').then(function(v){$('bt').textContent=v.ok?('Батарея: '+v.capacity+'%'+(v.status=='Charging'?' (заряжается)':'')):'Питание от сети'});
+ api('GET','/api/net').then(function(v){$('wt').textContent=v.name?(v.type=='wifi'?'Wi‑Fi: ':'')+v.name:'Нет подключения'});
+ var p=window.PROFILE||{};$('sd').textContent=p.sounds===false?'Выкл':'Вкл';$('sd').classList.toggle('on',p.sounds!==false)}
+$('vol').oninput=function(){$('vp').textContent=this.value;clearTimeout(vt);var v=+this.value;vt=setTimeout(function(){api('POST','/api/volume',{volume:v}).then(load)},120)};
+$('br').oninput=function(){$('bp').textContent=this.value;clearTimeout(bt);var v=+this.value;bt=setTimeout(function(){api('POST','/api/brightness',{brightness:v})},120)};
+$('mt').onclick=function(){api('POST','/api/volume',{mute:true}).then(load)};
+$('sd').onclick=function(){api('GET','/api/profile').then(function(p){p.sounds=p.sounds===false;api('POST','/api/profile',p).then(function(){window.PROFILE=p;load();if(p.sounds)snd('notify')})})};
+$('wb').onclick=function(){api('POST','/api/launch',{app:'wifi'});api('POST','/api/quick',{action:'close'})};
+$('st').onclick=function(){api('POST','/api/launch',{app:'settings'});api('POST','/api/quick',{action:'close'})};
+function conf(b,a){b.onclick=function(){if(b.dataset.c){api('POST','/api/power',{action:a});return}b.dataset.c=1;var o=b.textContent;b.textContent='Подтвердить?';setTimeout(function(){delete b.dataset.c;b.textContent=o},3000)}}
+conf($('rb'),'reboot');conf($('po'),'poweroff');
+document.addEventListener('keydown',function(e){if(e.key=='Escape')api('POST','/api/quick',{action:'close'})});
+window.addEventListener('focus',load);load();setInterval(load,5000);
+</script></body></html>

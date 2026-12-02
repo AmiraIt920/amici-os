@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Чаты</title><link rel="stylesheet" href="/ui/common.css"><script src="/ui/theme.js"></script><script src="/ui/icons.js"></script>
+<style>
+body{overflow:hidden}
+.cw{display:flex;height:100vh;padding:12px;gap:12px}
+.lp{width:290px;flex:none;display:flex;flex-direction:column;padding:12px!important;overflow:hidden}
+.rp{flex:1;display:flex;flex-direction:column;padding:0!important;overflow:hidden;min-width:0}
+.ci{display:flex;gap:10px;align-items:center;padding:9px;border-radius:14px;cursor:pointer}
+.ci:hover,.ci.on{background:rgba(255,255,255,.18)}
+.ci .m{flex:1;min-width:0}.ci b{font-weight:500;font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci small{opacity:.7;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ub{background:#ff4d4f;color:#fff;border-radius:9px;padding:1px 7px;font-size:11px}
+#hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.18);font-size:15px;min-height:56px}
+#ms{flex:1;overflow:auto;padding:12px 16px}
+.bb{max-width:72%;padding:9px 13px;border-radius:16px;background:rgba(255,255,255,.16);margin:6px 0;font-size:14px;word-break:break-word;white-space:pre-wrap}
+.bb.me{margin-left:auto;background:#5fe08c;color:#0e2b1a}
+.bb img,.bb video{max-width:100%;border-radius:10px;display:block;margin-bottom:4px}
+.bb small{display:block;opacity:.65;font-size:11px;margin-top:3px}
+#fm{display:flex;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.18)}
+#fm input{flex:1;margin:0}
+.emp{opacity:.7;text-align:center;margin-top:30%}
+</style></head><body>
+<div class="cw"><div class="lp card"><div style="font-size:17px;margin-bottom:8px">Чаты</div><div id="cl" style="overflow:auto;flex:1"></div></div>
+<div class="rp card"><div id="hd"></div><div id="ms"></div><div id="fm"><input class="t" id="tx" placeholder="Сообщение" autocomplete="off"><button class="btn pri" id="sb" style="display:flex;align-items:center;gap:6px">Отправить</button></div></div></div>
+<script>
+var $=function(i){return document.getElementById(i)},ME={},cur=null,chats=[],q={};
+location.search.replace(/[?&](\w+)=(\d+)/g,function(_,k,v){q[k]=+v});
+function norm(c){var u=c.user||{};var lm=c.last_message;if(lm&&typeof lm=='object')lm=lm.content||lm.text||'';
+ return {id:c.chat_id||c.id||u.id,type:(c.chat_type||c.type||'private')=='group'?'group':'private',name:c.name||u.username||'Чат',avatar:c.avatar_url||u.avatar_url,last:lm||'',unread:c.unread_count||0}}
+function drawList(){$('cl').innerHTML=chats.map(function(c){return '<div class="ci'+(cur&&cur.id==c.id&&cur.type==c.type?' on':'')+'" data-id="'+c.id+'" data-type="'+c.type+'">'+avatar(c.avatar,c.name,40)+'<div class="m"><b>'+esc(c.name)+'</b><small>'+esc(c.last)+'</small></div>'+(c.unread?'<span class="ub">'+c.unread+'</span>':'')+'</div>'}).join('')||'<div class="hint" style="padding:10px">Диалогов пока нет</div>'}
+function loadChats(){api('GET','/api/chats').then(function(j){chats=listOf(j).map(norm);drawList()})}
+function open(c){cur=c;$('hd').innerHTML=avatar(c.avatar,c.name,36)+'<b style="font-weight:500">'+esc(c.name)+'</b>';drawList();thread(true);api('POST','/api/read',{id:c.id})}
+function thread(scroll){if(!cur)return;api('GET','/api/thread?type='+cur.type+'&id='+cur.id).then(function(j){var a=listOf(j).slice();a.sort(function(x,y){return (x.id||0)-(y.id||0)});
+ $('ms').innerHTML=a.map(function(m){var s=m.sender||m.user||{};var mine=m.is_outgoing!=null?m.is_outgoing:(ME.id&&s.id==ME.id);var f=m.file_url?(/\.(mp4|webm|mov)/i.test(m.file_url)?'<video controls preload="metadata" src="'+esc(U(m.file_url))+'"></video>':/\.(png|jpe?g|gif|webp)/i.test(m.file_url)?'<img src="'+esc(U(m.file_url))+'">':'<a href="'+esc(U(m.file_url))+'">файл</a>'):'';
+  var t=m.timestamp||m.created_at||'';t=t?new Date(t).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'}):'';
+  return '<div class="bb'+(mine?' me':'')+'">'+f+esc(m.content||m.text||'')+'<small>'+t+'</small></div>'}).join('')||'<div class="emp">Сообщений пока нет</div>';
+ if(scroll)$('ms').scrollTop=1e9})}
+function send(){var v=$('tx').value.trim();if(!v||!cur)return;$('tx').value='';var d={content:v};if(cur.type=='group')d.group=cur.id;else d.receiver=cur.id;
+ api('POST','/api/send',d).then(function(r){if(!r.ok)alert(r.detail||'Не удалось отправить');snd('notify');thread(true);loadChats()})}
+$('sb').onclick=send;$('tx').onkeydown=function(e){if(e.key=='Enter')send()};
+$('cl').addEventListener('click',function(e){var c=e.target.closest('[data-id]');if(!c)return;open(chats.filter(function(x){return x.id==c.dataset.id&&x.type==c.dataset.type})[0])});
+api('GET','/api/me').then(function(m){ME=m||{};loadChats();
+ if(q.user)api('GET','/api/user?id='+q.user).then(function(u){open({id:q.user,type:'private',name:u.username||'Чат',avatar:u.avatar_url,last:'',unread:0})});
+ else $('ms').innerHTML='<div class="emp">Выбери диалог слева</div>'});
+setInterval(function(){thread(false)},3000);setInterval(loadChats,10000);
+</script><script src="/ui/social.js"></script></body></html>

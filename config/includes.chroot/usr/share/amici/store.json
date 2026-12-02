@@ -1,0 +1,237 @@
+[
+ {
+  "id": "libreoffice",
+  "name": "LibreOffice",
+  "desc": "Текстовый редактор, таблицы и презентации",
+  "cat": "Офис",
+  "icon": "office",
+  "pkgs": [
+   "libreoffice-writer",
+   "libreoffice-calc",
+   "libreoffice-impress",
+   "libreoffice-gtk3",
+   "libreoffice-l10n-ru"
+  ]
+ },
+ {
+  "id": "thunderbird",
+  "name": "Thunderbird",
+  "desc": "Почтовый клиент",
+  "cat": "Офис",
+  "icon": "chat",
+  "pkgs": [
+   "thunderbird"
+  ]
+ },
+ {
+  "id": "evince",
+  "name": "Просмотр PDF",
+  "desc": "Чтение документов PDF",
+  "cat": "Офис",
+  "icon": "office",
+  "pkgs": [
+   "evince"
+  ]
+ },
+ {
+  "id": "gimp",
+  "name": "GIMP",
+  "desc": "Редактор растровой графики, как Photoshop",
+  "cat": "Графика",
+  "icon": "palette",
+  "pkgs": [
+   "gimp"
+  ]
+ },
+ {
+  "id": "inkscape",
+  "name": "Inkscape",
+  "desc": "Векторная графика и дизайн",
+  "cat": "Графика",
+  "icon": "palette",
+  "pkgs": [
+   "inkscape"
+  ]
+ },
+ {
+  "id": "krita",
+  "name": "Krita",
+  "desc": "Цифровая живопись и рисование",
+  "cat": "Графика",
+  "icon": "palette",
+  "pkgs": [
+   "krita"
+  ]
+ },
+ {
+  "id": "blender",
+  "name": "Blender",
+  "desc": "3D-моделирование и анимация",
+  "cat": "Графика",
+  "icon": "palette",
+  "pkgs": [
+   "blender"
+  ]
+ },
+ {
+  "id": "vlc",
+  "name": "VLC",
+  "desc": "Плеер для видео и музыки",
+  "cat": "Видео и музыка",
+  "icon": "video",
+  "pkgs": [
+   "vlc"
+  ]
+ },
+ {
+  "id": "audacity",
+  "name": "Audacity",
+  "desc": "Запись и редактирование звука",
+  "cat": "Видео и музыка",
+  "icon": "music",
+  "pkgs": [
+   "audacity"
+  ]
+ },
+ {
+  "id": "kdenlive",
+  "name": "Kdenlive",
+  "desc": "Видеомонтаж",
+  "cat": "Видео и музыка",
+  "icon": "video",
+  "pkgs": [
+   "kdenlive"
+  ]
+ },
+ {
+  "id": "obs",
+  "name": "OBS Studio",
+  "desc": "Запись экрана и стримы",
+  "cat": "Видео и музыка",
+  "icon": "video",
+  "pkgs": [
+   "obs-studio"
+  ]
+ },
+ {
+  "id": "chromium",
+  "name": "Chromium",
+  "desc": "Ещё один браузер",
+  "cat": "Интернет",
+  "icon": "browser",
+  "pkgs": [
+   "chromium"
+  ]
+ },
+ {
+  "id": "telegram",
+  "name": "Telegram",
+  "desc": "Мессенджер Telegram",
+  "cat": "Интернет",
+  "icon": "chat",
+  "pkgs": [
+   "telegram-desktop"
+  ]
+ },
+ {
+  "id": "transmission",
+  "name": "Transmission",
+  "desc": "Загрузка торрентов",
+  "cat": "Интернет",
+  "icon": "install",
+  "pkgs": [
+   "transmission-gtk"
+  ]
+ },
+ {
+  "id": "filezilla",
+  "name": "FileZilla",
+  "desc": "FTP-клиент",
+  "cat": "Интернет",
+  "icon": "globe",
+  "pkgs": [
+   "filezilla"
+  ]
+ },
+ {
+  "id": "wine",
+  "name": "Wine",
+  "desc": "Запуск программ Windows (.exe)",
+  "cat": "Windows-программы",
+  "icon": "game",
+  "pkgs": [
+   "wine",
+   "winetricks"
+  ]
+ },
+ {
+  "id": "supertuxkart",
+  "name": "SuperTuxKart",
+  "desc": "Гонки для всей семьи",
+  "cat": "Игры",
+  "icon": "game",
+  "pkgs": [
+   "supertuxkart"
+  ]
+ },
+ {
+  "id": "fileroller",
+  "name": "Архиватор",
+  "desc": "Открытие и создание архивов",
+  "cat": "Инструменты",
+  "icon": "files",
+  "pkgs": [
+   "file-roller"
+  ]
+ },
+ {
+  "id": "calculator",
+  "name": "Калькулятор",
+  "desc": "Простой калькулятор",
+  "cat": "Инструменты",
+  "icon": "tag",
+  "pkgs": [
+   "gnome-calculator"
+  ]
+ },
+ {
+  "id": "mousepad",
+  "name": "Текстовый редактор",
+  "desc": "Лёгкий редактор текстов",
+  "cat": "Инструменты",
+  "icon": "code",
+  "pkgs": [
+   "mousepad"
+  ]
+ },
+ {
+  "id": "disks",
+  "name": "Диски",
+  "desc": "Управление дисками и разделами",
+  "cat": "Инструменты",
+  "icon": "drivers",
+  "pkgs": [
+   "gnome-disk-utility"
+  ]
+ },
+ {
+  "id": "geany",
+  "name": "Geany",
+  "desc": "Среда для программирования",
+  "cat": "Разработка",
+  "icon": "code",
+  "pkgs": [
+   "geany"
+  ]
+ },
+ {
+  "id": "git",
+  "name": "Git",
+  "desc": "Система контроля версий",
+  "cat": "Разработка",
+  "icon": "code",
+  "pkgs": [
+   "git"
+  ]
+ }
+]

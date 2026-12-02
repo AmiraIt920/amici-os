@@ -1,19 +1,15 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Dock</title>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Dock</title><script src="/ui/icons.js"></script><script src="/ui/theme.js"></script>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Segoe UI",Roboto,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
-body{background:linear-gradient(180deg,rgba(26,22,60,.96),rgba(14,12,36,.98));display:flex;align-items:center;justify-content:center;gap:6px;border-top:1px solid rgba(255,255,255,.18)}
-.d{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:#fff;font:inherit;font-size:11px;padding:6px 10px;border-radius:16px;cursor:pointer;opacity:.92;transition:transform .2s,background .2s}
-.d:hover{background:rgba(255,255,255,.14);transform:translateY(-3px)}
-.ic{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:500}
-.orb{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cdbfff 35%,#7c5cff 75%);box-shadow:0 0 28px rgba(160,140,255,.9),0 0 60px rgba(124,92,255,.5);margin:0 12px;border:0;cursor:pointer}
-#pm{position:fixed;right:14px;bottom:90px;display:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans",sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+body{background:linear-gradient(180deg,rgba(34,30,74,.98),rgba(14,12,36,.99));display:flex;align-items:center;justify-content:center;gap:8px;border-top:1px solid rgba(255,255,255,.2)}
+.d{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;color:#fff;font:inherit;font-size:11px;padding:6px 10px;border-radius:16px;cursor:pointer;transition:transform .2s,background .2s}
+.d:hover{background:rgba(255,255,255,.14);transform:translateY(-4px)}
+.lgb{margin:0 16px;border:0;background:none;padding:0;cursor:pointer;border-radius:26%;box-shadow:0 0 0 2px rgba(255,255,255,.28),0 0 30px rgba(80,210,130,.6),0 8px 20px rgba(0,0,0,.4);transition:transform .25s}
+.lgb:hover{transform:scale(1.08)}
 </style></head><body>
 <script>
-var A=[['files','Файлы','#7c5cff','Ф'],['browser','Браузер','#e29a3f','Б'],['terminal','Терминал','#5a5f8a','Т'],['wifi','Wi‑Fi','#00a8d8','W'],'orb',['drivers','Драйверы','#3fb88a','Д'],['updates','Обновления','#2f9e6e','↻'],['settings','Настройки','#d9509b','Н'],['power','Питание','#e24b4a','⏻']];
-function api(m,p,b){return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Amici-Local':'1'},body:b?JSON.stringify(b):undefined}).catch(function(){})}
-document.body.innerHTML=A.map(function(a){return a=='orb'?'<button class="orb" data-a="menu" title="Меню"></button>':'<button class="d" data-a="'+a[0]+'"><span class="ic" style="background:'+a[2]+'">'+a[3]+'</span>'+a[1]+'</button>'}).join('');
-document.body.onclick=function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;
- if(a=='power'){if(confirm('Выключить компьютер?'))api('POST','/api/power',{action:'poweroff'});else if(confirm('Перезагрузить?'))api('POST','/api/power',{action:'reboot'});return}
- if(a=='menu'){api('POST','/api/menu',{action:'toggle'});return}
- api('POST','/api/launch',{app:a})};
+var A=[['files','Файлы','app:files'],['browser','Браузер','app:browser'],['chat','Чаты','app:chat'],['store','Магазин','app:store'],'L',['settings','Настройки','app:settings'],['volume','Звук','quick'],['power','Питание','quick']];
+document.body.innerHTML=A.map(function(a){return a=='L'?'<button class="lgb" data-a="menu" title="Меню">'+ICON('logo',62)+'</button>':'<button class="d" data-a="'+a[2]+'">'+ICON(a[0],44)+a[1]+'</button>'}).join('');
+document.body.onclick=function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;snd('click');
+ if(a=='menu')api('POST','/api/menu',{action:'toggle'});else if(a=='quick')api('POST','/api/quick',{action:'toggle'});else api('POST','/api/launch',{app:a.split(':')[1]})};
 </script></body></html>

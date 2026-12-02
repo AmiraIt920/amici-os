@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Профиль</title><link rel="stylesheet" href="/ui/common.css"><script src="/ui/theme.js"></script><script src="/ui/icons.js"></script>
+<style>
+.wrap{max-width:none;padding:14px}
+.hd{display:flex;gap:16px;align-items:center;margin-bottom:12px}
+.hd h1{margin:0}
+.st{display:flex;gap:10px;margin:10px 0}.st div{background:rgba(255,255,255,.12);border-radius:14px;padding:8px 14px;text-align:center;font-size:13px}.st b{display:block;font-size:17px;font-weight:500}
+.it{padding:12px;border-radius:16px;background:rgba(255,255,255,.12);margin-bottom:10px;line-height:1.4}.it small{display:block;opacity:.7;margin-top:6px}
+.ah{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+</style></head><body>
+<div class="wrap"><div class="card" id="c">Загрузка…</div></div>
+<script>
+var id=+((location.search.match(/id=(\d+)/)||[])[1]||0);
+api('GET','/api/user?id='+id).then(function(u){if(!u||!u.username){document.getElementById('c').textContent='Не удалось загрузить профиль (нужен вход в профиль)';return}
+ var nm=((u.first_name||'')+' '+(u.last_name||'')).trim();
+ document.getElementById('c').innerHTML='<div class="hd">'+avatar(u.avatar_url,u.username,84)+'<div><h1>'+esc(u.username)+'</h1><div class="hint">'+esc(nm)+(u.city?' · '+esc(u.city):'')+(u.is_online?' · в сети':'')+'</div></div></div>'
+ +(u.bio?'<div class="it">'+esc(u.bio)+'</div>':'')
+ +'<div class="st"><div><b>'+(u.friends_count||0)+'</b>друзей</div><div><b>'+(u.posts_count||0)+'</b>записей</div></div>'
+ +'<button class="btn pri" id="wr">Написать</button><div style="margin-top:14px" id="ps"></div>';
+ document.getElementById('wr').onclick=function(){api('POST','/api/window',{page:'chat.html',user:id})};
+ api('GET','/api/userposts?id='+id).then(function(j){var a=listOf(j);document.getElementById('ps').innerHTML=a.length?a.map(postHTML).join(''):'<div class="hint">Записей пока нет</div>'})});
+</script><script src="/ui/social.js"></script></body></html>

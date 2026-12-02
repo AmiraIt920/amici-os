@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Магазин</title><link rel="stylesheet" href="/ui/common.css"><script src="/ui/theme.js"></script><script src="/ui/icons.js"></script>
+<style>
+.wrap{max-width:none;padding:16px}
+.top{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.top input{flex:1;margin:0}
+.gr{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.ap{display:flex;gap:12px;align-items:center;padding:12px;border-radius:18px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25)}
+.ap .i{flex:1;min-width:0}.ap b{font-weight:500;font-size:15px}.ap small{display:block;opacity:.75;margin-top:2px}
+.warn2{background:rgba(255,200,110,.3);border-radius:14px;padding:10px 14px;font-size:13px;margin-bottom:12px;display:none}
+</style></head><body>
+<div class="wrap"><div class="card">
+<h1>Магазин программ</h1><p class="s">Программы из репозиториев Debian: офис, графика, видео и другое</p>
+<div class="warn2" id="lv">Вы в Live-режиме: программы ставятся во временную память и могут не поместиться. Сначала установите Amici на диск.</div>
+<div class="top"><input class="t" id="q" placeholder="Найти программу"></div>
+<div id="ct" style="margin-bottom:10px"></div><div class="gr" id="g"></div>
+</div></div>
+<script>
+var $=function(i){return document.getElementById(i)},items=[],cat='',busy=false;
+function draw(){var f=($('q').value||'').toLowerCase();var cats=[];items.forEach(function(x){if(cats.indexOf(x.cat)<0)cats.push(x.cat)});
+ $('ct').innerHTML='<span class="chip'+(cat==''?' on':'')+'" data-c="">Все</span>'+cats.map(function(c){return '<span class="chip'+(cat==c?' on':'')+'" data-c="'+c+'">'+c+'</span>'}).join('');
+ $('g').innerHTML=items.filter(function(x){return (!cat||x.cat==cat)&&(!f||(x.name+x.desc).toLowerCase().indexOf(f)>-1)}).map(function(x){var j=x.job||{},b;
+  if(j.state=='running')b='<button class="btn" disabled>Подождите…</button>';
+  else if(x.installed)b='<button class="btn" data-r="'+x.id+'">Удалить</button>';
+  else b='<button class="btn pri" data-i="'+x.id+'">Установить</button>';
+  return '<div class="ap">'+ICON(x.icon,48)+'<div class="i"><b>'+esc(x.name)+'</b><small>'+esc(x.desc)+'</small>'+(j.state=='error'?'<small style="color:#ffb4b4">Не удалось (нужна сеть и место на диске)</small>':'')+(x.installed&&j.state!='running'?'<small style="color:#9df0b8">Установлено</small>':'')+'</div>'+b+'</div>'}).join('')}
+function load(){api('GET','/api/store').then(function(r){items=r.items||[];busy=items.some(function(x){return x.job&&x.job.state=='running'});draw()})}
+document.addEventListener('click',function(e){var c=e.target.closest('[data-c]');if(c){cat=c.dataset.c;draw();return}
+ var i=e.target.closest('[data-i]'),r=e.target.closest('[data-r]');
+ if(i){api('POST','/api/store/install',{id:i.dataset.i}).then(load)}if(r){api('POST','/api/store/remove',{id:r.dataset.r}).then(load)}});
+$('q').oninput=draw;setInterval(function(){if(busy)load()},2500);
+fetch('/api/state').then(function(r){return r.json()}).then(function(s){if(s.live)$('lv').style.display='block'});load();
+</script></body></html>

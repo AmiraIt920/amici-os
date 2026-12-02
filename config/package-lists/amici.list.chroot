@@ -75,3 +75,16 @@ firefox-esr
 network-manager-gnome
 plymouth
 
+# --- v0.6: звук, яркость, медиа, шрифты ---
+pipewire-audio
+wireplumber
+alsa-utils
+alsa-ucm-conf
+pulseaudio-utils
+brightnessctl
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-libav
+fonts-noto-color-emoji
+fonts-noto-core
+fonts-dejavu-core

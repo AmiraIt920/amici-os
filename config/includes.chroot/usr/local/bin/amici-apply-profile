@@ -20,8 +20,8 @@ dark = s.get("theme", "dark") == "dark"
 xf("-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "Adwaita-dark" if dark else "Adwaita")
 idx = s.get("wallpaper_local")
 idx = s.get("wallpaper", 0) if idx is None else idx
-wp = ["aurora", "sunset", "ocean", "amber"][int(idx) % 4]
-img = "/usr/share/backgrounds/amici/%s.png" % wp
+names = ["aurora", "sunset", "ocean", "amber", "forest", "midnight", "dawn", "graphite"]
+img = os.path.expanduser("~/.config/amici/wallpaper.img") if idx == "custom" else "/usr/share/backgrounds/amici/%s.png" % names[int(idx) % 8]
 # имена мониторов из xrandr + запасные варианты
 names = set(re.findall(r"^(\S+) connected", run("xrandr", "--query"), re.M))
 names |= {"0", "eDP-1", "DSI-1", "Virtual-1", "HDMI-1"}

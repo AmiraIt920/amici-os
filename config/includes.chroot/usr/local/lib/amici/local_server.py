@@ -189,6 +189,86 @@ def popup(state, action):
         other["open"] = False
     return {"open": state["open"]}
 
+def pactl_json(*args):
+    c, o = run(["pactl", "-f", "json"] + list(args))
+    try:
+        return json.loads(o) if c == 0 else []
+    except ValueError:
+        return []
+
+def sinks():
+    default = run(["pactl", "get-default-sink"])[1].strip()
+    out = []
+    for s in pactl_json("list", "sinks"):
+        ports = s.get("ports") or []
+        text = ((s.get("name") or "") + " " + " ".join((p.get("name", "") + " " + p.get("description", "")) for p in ports)).lower()
+        avail = (not ports) or any(p.get("availability") != "not available" for p in ports)
+        out.append({"name": s.get("name"), "desc": s.get("description") or s.get("name"), "hdmi": "hdmi" in text,
+                    "available": avail, "default": s.get("name") == default})
+    return out
+
+def set_sink(name):
+    if name not in [x["name"] for x in sinks()]:
+        return False
+    run(["pactl", "set-default-sink", name])
+    for line in run(["pactl", "list", "short", "sink-inputs"])[1].splitlines():
+        sid = line.split("\t")[0]
+        if sid.isdigit():
+            run(["pactl", "move-sink-input", sid, name])
+    return True
+
+def ensure_hdmi_profiles():
+    for card in pactl_json("list", "cards"):
+        profs = card.get("profiles") or {}
+        if isinstance(profs, dict):
+            profs = [dict(v, name=k) for k, v in profs.items()]
+        active = card.get("active_profile")
+        for pr in profs:
+            n = pr.get("name", "")
+            if "hdmi" in n.lower() and n.lower().startswith(("output:", "hdmi")) and pr.get("available", True) and active != n:
+                run(["pactl", "set-card-profile", card.get("name"), n])
+                break
+
+AUDIO = {"hdmi": ""}
+
+def audio_step():
+    """Один шаг слежения: при подключении HDMI звук идёт на него, при отключении возвращается."""
+    try:
+        if json.loads(PROFILE.read_text()).get("auto_hdmi", True) is False:
+            return
+    except Exception:
+        pass
+    ensure_hdmi_profiles()
+    sk = sinks()
+    hd = [x for x in sk if x["hdmi"] and x["available"]]
+    if hd and AUDIO["hdmi"] != hd[0]["name"]:
+        set_sink(hd[0]["name"])
+        AUDIO["hdmi"] = hd[0]["name"]
+    elif not hd and AUDIO["hdmi"]:
+        AUDIO["hdmi"] = ""
+        other = [x for x in sk if not x["hdmi"]]
+        if other:
+            set_sink(other[0]["name"])
+
+def audio_loop():
+    while True:
+        try:
+            audio_step()
+        except Exception:
+            pass
+        time.sleep(3)
+
+def open_url(url):
+    from urllib.parse import urlparse as up
+    u = up(url)
+    host = (u.hostname or "").lower()
+    site = up(api_base()).hostname or ""
+    ok = u.scheme in ("http", "https") and (host in ("youtu.be", "youtube.com", "www.youtube.com", "music.youtube.com", "m.youtube.com") or host == site)
+    if not ok:
+        return False
+    subprocess.Popen(["firefox-esr", url], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
+
 def sound_enabled():
     try:
         return json.loads(PROFILE.read_text()).get("sounds", True) is not False
@@ -270,6 +350,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200 if c == 200 else 401, d)
         if p == "/api/quick":
             return self.send(200, {"open": QUICK["open"]})
+        if p == "/api/sinks":
+            return self.send(200, {"sinks": sinks()})
         if p == "/api/volume":
             return self.send(200, get_volume())
         if p == "/api/brightness":
@@ -386,6 +468,10 @@ class H(BaseHTTPRequestHandler):
                 cmd += ["password", str(b["password"])]
             code, out = sh(cmd)
             return self.send(200, {"ok": code == 0, "detail": "" if code == 0 else out.strip()[-200:]})
+        if p == "/api/sink":
+            return self.send(200, {"ok": set_sink(str(b.get("name", "")))})
+        if p == "/api/openurl":
+            return self.send(200, {"ok": open_url(str(b.get("url", "")))})
         if p == "/api/volume":
             if b.get("mute"):
                 return self.send(200, set_volume(mute=True))
@@ -448,4 +534,5 @@ class H(BaseHTTPRequestHandler):
         return self.send(404, {"detail": "not found"})
 
 if __name__ == "__main__":
+    threading.Thread(target=audio_loop, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

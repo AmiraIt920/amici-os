@@ -22,12 +22,17 @@ body{overflow:hidden}
 <div class="cw"><div class="lp card"><div style="font-size:17px;margin-bottom:8px">Чаты</div><div id="cl" style="overflow:auto;flex:1"></div></div>
 <div class="rp card"><div id="hd"></div><div id="ms"></div><div id="fm"><input class="t" id="tx" placeholder="Сообщение" autocomplete="off"><button class="btn pri" id="sb" style="display:flex;align-items:center;gap:6px">Отправить</button></div></div></div>
 <script>
-var $=function(i){return document.getElementById(i)},ME={},cur=null,chats=[],q={};
+var $=function(i){return document.getElementById(i)},ME={},cur=null,chats=[],friends=[],q={};
 location.search.replace(/[?&](\w+)=(\d+)/g,function(_,k,v){q[k]=+v});
 function norm(c){var u=c.user||{};var lm=c.last_message;if(lm&&typeof lm=='object')lm=lm.content||lm.text||'';
  return {id:c.chat_id||c.id||u.id,type:(c.chat_type||c.type||'private')=='group'?'group':'private',name:c.name||u.username||'Чат',avatar:c.avatar_url||u.avatar_url,last:lm||'',unread:c.unread_count||0}}
-function drawList(){$('cl').innerHTML=chats.map(function(c){return '<div class="ci'+(cur&&cur.id==c.id&&cur.type==c.type?' on':'')+'" data-id="'+c.id+'" data-type="'+c.type+'">'+avatar(c.avatar,c.name,40)+'<div class="m"><b>'+esc(c.name)+'</b><small>'+esc(c.last)+'</small></div>'+(c.unread?'<span class="ub">'+c.unread+'</span>':'')+'</div>'}).join('')||'<div class="hint" style="padding:10px">Диалогов пока нет</div>'}
-function loadChats(){api('GET','/api/chats').then(function(j){chats=listOf(j).map(norm);drawList()})}
+function row(c,sub){return '<div class="ci'+(cur&&cur.id==c.id&&cur.type==c.type?' on':'')+'" data-id="'+c.id+'" data-type="'+c.type+'" data-src="'+(sub?'f':'c')+'">'+avatar(c.avatar,c.name,40)+'<div class="m"><b>'+esc(c.name)+'</b><small>'+esc(sub?'Написать сообщение':c.last)+'</small></div>'+(c.unread?'<span class="ub">'+c.unread+'</span>':'')+'</div>'}
+function drawList(){var ids={};chats.forEach(function(c){if(c.type=='private')ids[c.id]=1});
+ var fr=friends.filter(function(f){return !ids[f.id]}).map(function(f){return {id:f.id,type:'private',name:f.name||f.username,avatar:f.avatar_url,last:'',unread:0}});
+ var h='';if(chats.length)h+='<div class="hint" style="padding:6px 4px">Диалоги</div>'+chats.map(function(c){return row(c,false)}).join('');
+ if(fr.length)h+='<div class="hint" style="padding:10px 4px 6px">Друзья</div>'+fr.map(function(c){return row(c,true)}).join('');
+ $('cl').innerHTML=h||'<div class="hint" style="padding:10px">Пока никого нет. Добавьте друзей на сайте.</div>'}
+function loadChats(){api('GET','/api/chats').then(function(j){chats=listOf(j).map(norm);drawList()});api('GET','/api/friends').then(function(j){friends=listOf(j);drawList()})}
 function open(c){cur=c;$('hd').innerHTML=avatar(c.avatar,c.name,36)+'<b style="font-weight:500">'+esc(c.name)+'</b>';drawList();thread(true);api('POST','/api/read',{id:c.id})}
 function thread(scroll){if(!cur)return;api('GET','/api/thread?type='+cur.type+'&id='+cur.id).then(function(j){var a=listOf(j).slice();a.sort(function(x,y){return (x.id||0)-(y.id||0)});
  $('ms').innerHTML=a.map(function(m){var s=m.sender||m.user||{};var mine=m.is_outgoing!=null?m.is_outgoing:(ME.id&&s.id==ME.id);var f=m.file_url?(/\.(mp4|webm|mov)/i.test(m.file_url)?'<video controls preload="metadata" src="'+esc(U(m.file_url))+'"></video>':/\.(png|jpe?g|gif|webp)/i.test(m.file_url)?'<img src="'+esc(U(m.file_url))+'">':'<a href="'+esc(U(m.file_url))+'">файл</a>'):'';
@@ -37,7 +42,7 @@ function thread(scroll){if(!cur)return;api('GET','/api/thread?type='+cur.type+'&
 function send(){var v=$('tx').value.trim();if(!v||!cur)return;$('tx').value='';var d={content:v};if(cur.type=='group')d.group=cur.id;else d.receiver=cur.id;
  api('POST','/api/send',d).then(function(r){if(!r.ok)alert(r.detail||'Не удалось отправить');snd('notify');thread(true);loadChats()})}
 $('sb').onclick=send;$('tx').onkeydown=function(e){if(e.key=='Enter')send()};
-$('cl').addEventListener('click',function(e){var c=e.target.closest('[data-id]');if(!c)return;open(chats.filter(function(x){return x.id==c.dataset.id&&x.type==c.dataset.type})[0])});
+$('cl').addEventListener('click',function(e){var c=e.target.closest('[data-id]');if(!c)return;var src=c.dataset.src=='f'?friends.map(function(f){return {id:f.id,type:'private',name:f.name||f.username,avatar:f.avatar_url,last:'',unread:0}}):chats;open(src.filter(function(x){return x.id==c.dataset.id&&x.type==c.dataset.type})[0])});
 api('GET','/api/me').then(function(m){ME=m||{};loadChats();
  if(q.user)api('GET','/api/user?id='+q.user).then(function(u){open({id:q.user,type:'private',name:u.username||'Чат',avatar:u.avatar_url,last:'',unread:0})});
  else $('ms').innerHTML='<div class="emp">Выбери диалог слева</div>'});

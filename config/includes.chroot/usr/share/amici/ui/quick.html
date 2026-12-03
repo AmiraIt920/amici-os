@@ -22,6 +22,7 @@ small{opacity:.7}
  <div class="r"><span id="si"></span><input type="range" id="br" min="5" max="100"><span id="bp" style="width:38px;text-align:right">0</span></div>
  <small id="ms"></small>
 </div>
+<div class="r"><span class="l">Вывод звука</span><select id="so" class="b" style="max-width:190px"></select></div>
 <div class="r"><span class="l">Системные звуки</span><button class="b" id="sd">Вкл</button></div>
 <div class="r"><button class="b" id="st" style="flex:1">Настройки</button></div>
 <div class="r"><button class="b" id="rb" style="flex:1">Перезагрузка</button><button class="b" id="po" style="flex:1">Выключить</button></div>
@@ -32,11 +33,13 @@ var vt,bt;
 function load(){
  api('GET','/api/volume').then(function(v){if(v.ok){$('vol').value=v.volume;$('vp').textContent=v.volume;$('mt').innerHTML=ICON(v.muted?'mute':'volume',30);$('ms').textContent=''}else{$('ms').textContent=v.detail||'Звук недоступен'}});
  api('GET','/api/brightness').then(function(v){if(v.ok){$('br').value=v.brightness;$('bp').textContent=v.brightness}else{$('br').disabled=true}});
+ api('GET','/api/sinks').then(function(r){var a=r.sinks||[];$('so').innerHTML=a.map(function(k){return '<option value="'+esc(k.name)+'"'+(k.default?' selected':'')+'>'+esc(k.desc)+(k.hdmi?' (HDMI)':'')+'</option>'}).join('')||'<option>нет устройств</option>'});
  api('GET','/api/battery').then(function(v){$('bt').textContent=v.ok?('Батарея: '+v.capacity+'%'+(v.status=='Charging'?' (заряжается)':'')):'Питание от сети'});
  api('GET','/api/net').then(function(v){$('wt').textContent=v.name?(v.type=='wifi'?'Wi‑Fi: ':'')+v.name:'Нет подключения'});
  var p=window.PROFILE||{};$('sd').textContent=p.sounds===false?'Выкл':'Вкл';$('sd').classList.toggle('on',p.sounds!==false)}
 $('vol').oninput=function(){$('vp').textContent=this.value;clearTimeout(vt);var v=+this.value;vt=setTimeout(function(){api('POST','/api/volume',{volume:v}).then(load)},120)};
 $('br').oninput=function(){$('bp').textContent=this.value;clearTimeout(bt);var v=+this.value;bt=setTimeout(function(){api('POST','/api/brightness',{brightness:v})},120)};
+$('so').onchange=function(){api('POST','/api/sink',{name:this.value}).then(load)};
 $('mt').onclick=function(){api('POST','/api/volume',{mute:true}).then(load)};
 $('sd').onclick=function(){api('GET','/api/profile').then(function(p){p.sounds=p.sounds===false;api('POST','/api/profile',p).then(function(){window.PROFILE=p;load();if(p.sounds)snd('notify')})})};
 $('wb').onclick=function(){api('POST','/api/launch',{app:'wifi'});api('POST','/api/quick',{action:'close'})};

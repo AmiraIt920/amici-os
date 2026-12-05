@@ -5,4 +5,4 @@ if ! curl -fs http://127.0.0.1:8765/ping >/dev/null 2>&1; then
   nohup python3 /usr/local/lib/amici/local_server.py >/tmp/amici-local.log 2>&1 &
   for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 0.3; curl -fs http://127.0.0.1:8765/ping >/dev/null 2>&1 && break; done
 fi
-exec python3 /usr/local/bin/amici-webview "http://127.0.0.1:8765/ui/$PAGE" "$TITLE" "$W" "$H"
+exec python3 /usr/local/bin/amici-webview "http://localhost:8765/ui/$PAGE" "$TITLE" "$W" "$H"

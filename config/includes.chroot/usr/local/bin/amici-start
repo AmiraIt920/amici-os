@@ -26,11 +26,6 @@ if [ ! -f "$HOME/.config/amici/audio-init" ]; then
   wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.7 >/dev/null 2>&1
   mkdir -p "$HOME/.config/amici" && touch "$HOME/.config/amici/audio-init"
 fi
-# композитор нужен для прозрачного стеклянного дока (без него док рисуется на сплошной подложке)
-if ! pgrep -x picom >/dev/null 2>&1 && command -v picom >/dev/null 2>&1; then
-  picom --backend xrender --config /dev/null >/tmp/amici-picom.log 2>&1 &
-  sleep 1
-fi
 /usr/local/bin/amici-kbd apply >/dev/null 2>&1
 python3 /usr/local/bin/amici-shell >/tmp/amici-shell.log 2>&1 &
 SH=$!

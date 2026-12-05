@@ -1,0 +1,14 @@
+#!/bin/sh
+# yt-dlp на самом компьютере: звук из YouTube получается с домашнего адреса пользователя, а не с серверного (серверный YouTube блокирует)
+if curl -fsSL --retry 3 -o /usr/local/bin/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp; then
+  chmod 755 /usr/local/bin/yt-dlp
+  echo "yt-dlp скачан"
+else
+  apt-get install -y --no-install-recommends yt-dlp >/dev/null 2>&1 && echo "yt-dlp из репозитория" || echo "yt-dlp не установлен"
+fi
+apt-get install -y --no-install-recommends nodejs >/dev/null 2>&1 || true
+# новым версиям yt-dlp для YouTube нужен движок JavaScript
+if [ -x /usr/local/bin/yt-dlp ] && command -v node >/dev/null 2>&1 && /usr/local/bin/yt-dlp --help 2>/dev/null | grep -q -- '--js-runtimes'; then
+  echo '--js-runtimes node' > /etc/yt-dlp.conf
+fi
+exit 0

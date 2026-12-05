@@ -8,25 +8,14 @@ import gi
 gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); gi.require_version("WebKit2", "4.1")
 from gi.repository import Gtk, Gdk, GLib, WebKit2
 
-BASE = "http://127.0.0.1:8765/ui/"
-DOCK_W, DOCK_H = 660, 96      # высота совпадает с местом, которое резервирует Openbox
+BASE = "http://localhost:8765/ui/"
+DOCK_W, DOCK_H = 520, 76      # высота совпадает с местом, которое резервирует Openbox
 TOP_H = 52                    # верхняя панель (внутри desktop.html)
 MW, MH = 680, 560
 QW, QH = 380, 560
 
 
-def transparent_ok():
-    scr = Gdk.Screen.get_default()
-    for _ in range(30):  # ждём композитор до 3 секунд
-        if scr.is_composited() and scr.get_rgba_visual():
-            return True
-        while Gtk.events_pending():
-            Gtk.main_iteration()
-        GLib.usleep(100000)
-    return False
-
-
-COMP = transparent_ok()
+COMP = False  # прозрачность окон не используется: док рисует кусок обоев под собой (работает без композитора)
 
 
 def make(url, hint, x, y, w, h, below=False, above=False, alpha=False):
@@ -124,10 +113,10 @@ def layout(*_a):
             STATE["wins"].append(make(BASE + "desktop.html", Gdk.WindowTypeHint.DESKTOP, g.x, g.y, g.width, g.height, below=True))
         else:  # дополнительный экран: только обои
             STATE["wins"].append(make(BASE + "wallpaper.html", Gdk.WindowTypeHint.DESKTOP, g.x, g.y, g.width, g.height, below=True))
-    x = prim.x + (prim.width - DOCK_W) // 2
-    y = prim.y + prim.height - DOCK_H
-    STATE["wins"].append(make(BASE + "dock.html" + ("" if COMP else "?nocomp=1"), Gdk.WindowTypeHint.DOCK, x, y, DOCK_W, DOCK_H,
-                              above=True, alpha=True))
+    rx = (prim.width - DOCK_W) // 2
+    ry = prim.height - DOCK_H
+    q = "?sw=%d&sh=%d&x=%d&y=%d" % (prim.width, prim.height, rx, ry)
+    STATE["wins"].append(make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, prim.x + rx, prim.y + ry, DOCK_W, DOCK_H, above=True))
     for p in POPUPS:
         p.place(prim)
     return False

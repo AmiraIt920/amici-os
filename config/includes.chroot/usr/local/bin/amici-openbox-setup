@@ -8,7 +8,7 @@ if not os.path.exists(f) and os.path.exists("/etc/xdg/openbox/rc.xml"):
 if not os.path.exists(f):
     raise SystemExit(0)
 x = open(f, encoding="utf8").read()
-TOP, BOTTOM = 52, 96
+TOP, BOTTOM = 52, 76
 def margin(tag, v, s):
     return re.sub(r"(<margins>.*?<%s>)\d+(</%s>)" % (tag, tag), r"\g<1>%d\2" % v, s, count=1, flags=re.S)
 x = margin("top", TOP, x); x = margin("bottom", BOTTOM, x)

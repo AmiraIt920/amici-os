@@ -5,4 +5,5 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update || exit 1
 apt-get -y -o Dpkg::Options::=--force-confold full-upgrade || exit 1
 apt-get -y autoremove --purge >/dev/null 2>&1 || true
+[ -x /usr/local/bin/yt-dlp ] && /usr/local/bin/yt-dlp -U >/dev/null 2>&1 || true
 echo "Готово. Если обновлялось ядро, перезагрузи компьютер."

@@ -167,14 +167,17 @@ def profile_flag(name, default=True):
 
 
 # ───────────────────────── система ─────────────────────────
+ENV_C = dict(os.environ, LC_ALL="C", LANG="C")
+
+
 def sh(cmd, t=1200):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=t)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, env=ENV_C)
     return r.returncode, (r.stdout + r.stderr)
 
 
 def run(cmd, t=8, inp=None):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, input=inp)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, input=inp, env=ENV_C)
         return r.returncode, r.stdout + r.stderr
     except Exception as e:
         return 1, str(e)
@@ -193,6 +196,10 @@ def wifi_list():
             cur = ssid
         if ssid not in nets or item["signal"] > nets[ssid]["signal"]:
             nets[ssid] = item
+    if not cur:
+        n = get_net()
+        if n["type"] == "wifi":
+            cur = n["name"]
     return {"current": cur, "networks": sorted(nets.values(), key=lambda x: -x["signal"])}
 
 
@@ -232,29 +239,50 @@ def get_battery():
     base = "/sys/class/power_supply"
     try:
         for n in sorted(os.listdir(base)):
-            if open("%s/%s/type" % (base, n)).read().strip() == "Battery":
-                cap = int(open("%s/%s/capacity" % (base, n)).read())
-                st = open("%s/%s/status" % (base, n)).read().strip()
+            d = "%s/%s" % (base, n)
+            try:
+                typ = open(d + "/type").read().strip()
+            except OSError:
+                typ = ""
+            if typ == "Battery" or n.upper().startswith("BAT"):
+                try:
+                    cap = int(open(d + "/capacity").read())
+                except (OSError, ValueError):
+                    continue
+                try:
+                    st = open(d + "/status").read().strip()
+                except OSError:
+                    st = ""
                 return {"ok": True, "capacity": cap, "status": st}
-    except (OSError, ValueError):
+    except OSError:
         pass
     return {"ok": False}
 
 
 def get_net():
-    c, o = run(["nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL", "dev", "wifi", "list", "--rescan", "no"])
-    for line in o.splitlines():
-        if line.startswith("yes:"):
-            p = re.split(r"(?<!\\):", line)
-            try:
-                sig = int(p[2])
-            except (IndexError, ValueError):
-                sig = 0
-            return {"type": "wifi", "name": (p[1] if len(p) > 1 else "").replace("\\:", ":"), "signal": sig}
-    c, o = run(["nmcli", "-t", "-f", "TYPE,STATE", "dev"])
-    if "ethernet:connected" in o:
-        return {"type": "ethernet", "name": "Ethernet", "signal": 100}
-    return {"type": "", "name": "", "signal": 0}
+    c, o = run(["ip", "route", "show", "default"], 4)
+    m = re.search(r"\bdev (\S+)", o)
+    if not m:
+        return {"type": "", "name": "", "signal": 0}
+    ifc = m.group(1)
+    if os.path.isdir("/sys/class/net/%s/wireless" % ifc):
+        sig = 0
+        try:
+            for l in open("/proc/net/wireless").read().splitlines():
+                if l.strip().startswith(ifc + ":"):
+                    q = float(l.split()[2].rstrip("."))
+                    sig = int(max(0, min(100, q * 100 / 70)))
+        except (OSError, ValueError, IndexError):
+            pass
+        name = ""
+        c2, o2 = run(["nmcli", "-t", "-g", "GENERAL.CONNECTION", "dev", "show", ifc], 4)
+        if c2 == 0:
+            name = o2.strip().splitlines()[0] if o2.strip() else ""
+        if not name:
+            c3, o3 = run(["iwgetid", "-r"], 3)
+            name = o3.strip() if c3 == 0 else ""
+        return {"type": "wifi", "name": name, "signal": sig or 60}
+    return {"type": "ethernet", "name": "Ethernet", "signal": 100}
 
 
 def about():
@@ -826,6 +854,42 @@ def hw_loop():
         time.sleep(3)
 
 
+YTC = {}
+
+
+def yt_stream(vid):
+    vid = re.sub(r"[^A-Za-z0-9_-]", "", vid or "")[:20]
+    if len(vid) < 6:
+        return {"ok": False, "detail": "неверный id"}
+    hit = YTC.get(vid)
+    if hit and time.time() - hit[1] < 1500:
+        return {"ok": True, "url": hit[0]}
+    exe = "/usr/local/bin/yt-dlp" if os.path.exists("/usr/local/bin/yt-dlp") else "yt-dlp"
+    try:
+        r = subprocess.run([exe, "-f", "bestaudio[ext=m4a]/bestaudio/best", "-g", "--no-playlist", "--no-warnings",
+                            "https://www.youtube.com/watch?v=" + vid], capture_output=True, text=True, timeout=60, env=ENV_C)
+    except FileNotFoundError:
+        return {"ok": False, "detail": "yt-dlp не установлен"}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "detail": "YouTube долго не отвечает"}
+    url = (r.stdout.strip().splitlines() or [""])[0]
+    if r.returncode == 0 and url.startswith("http"):
+        YTC[vid] = (url, time.time())
+        return {"ok": True, "url": url}
+    err = (r.stderr.strip().splitlines() or ["ошибка"])[-1][:200]
+    return {"ok": False, "detail": err}
+
+
+def diag():
+    out = {}
+    for name, cmd in (("route", ["ip", "route", "show", "default"]), ("nmcli_dev", ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "dev"]),
+                      ("wireless", ["cat", "/proc/net/wireless"]), ("power", ["ls", "/sys/class/power_supply"]),
+                      ("rfkill", ["rfkill", "list"]), ("yt-dlp", ["yt-dlp", "--version"]), ("picom", ["pgrep", "-x", "picom"])):
+        out[name] = run(cmd, 6)[1].strip()[-400:]
+    out["net"] = get_net(); out["battery"] = get_battery()
+    return out
+
+
 def open_url(url):
     u = urlparse(url)
     host = (u.hostname or "").lower()
@@ -974,6 +1038,10 @@ class H(BaseHTTPRequestHandler):
             vid = re.sub(r"[^A-Za-z0-9_-]", "", q.get("video_id", ""))[:20]
             c, d = remote("GET", "/music/audio-url/?video_id=" + quote(vid), timeout=45)
             return self.send(200 if c == 200 else (c or 502), d)
+        if p == "/api/music/stream":
+            return self.send(200, yt_stream(q.get("video_id", "")))
+        if p == "/api/diag":
+            return self.send(200, diag())
         if p == "/api/media":
             MEDIA["poll"] = time.time()
             return self.send(200, {"seq": MEDIA["seq"], "action": MEDIA["action"]})
@@ -1256,4 +1324,13 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     for fn in (hw_loop, status_loop):
         threading.Thread(target=fn, daemon=True).start()
+    import socket
+
+    class V6(ThreadingHTTPServer):
+        address_family = socket.AF_INET6
+
+    try:
+        threading.Thread(target=V6(("::1", PORT), H).serve_forever, daemon=True).start()
+    except Exception:
+        pass
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

@@ -1,33 +1,34 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Dock</title><script src="/ui/icons.js"></script><script>window.NOWP=true</script><script src="/ui/theme.js"></script>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Dock</title><script src="/ui/icons.js"></script><script>window.NOWP=true;window.onWallpaper=function(u){document.getElementById('bgw').style.backgroundImage="url('"+u+"')"}</script><script src="/ui/theme.js"></script>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:system-ui,"Noto Sans",sans-serif;user-select:none;-webkit-user-select:none}
-#sh{position:absolute;left:34px;right:34px;bottom:9px;height:46px;border-radius:20px;
- transform:perspective(260px) rotateX(46deg);transform-origin:50% 100%;
- background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.2) 70%,rgba(255,255,255,.34));
- border:1px solid rgba(255,255,255,.85);
- box-shadow:0 14px 26px rgba(40,70,140,.32),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -6px 12px rgba(120,160,230,.25)}
-body.dark #sh{background:linear-gradient(180deg,rgba(210,225,255,.34),rgba(150,170,230,.1) 70%,rgba(190,205,255,.2));border-color:rgba(220,230,255,.5);box-shadow:0 14px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.5)}
-#row{position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center;align-items:flex-end;gap:15px}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans",sans-serif;user-select:none;-webkit-user-select:none;background:#d6e6fb}
+/* кусок обоев ровно под доком: окно непрозрачное, но выглядит прозрачным */
+#bgw{position:absolute;background:#cfe6ff center/cover no-repeat}
+#sh{position:absolute;left:62px;right:62px;bottom:7px;height:32px;border-radius:15px;
+ transform:perspective(200px) rotateX(44deg);transform-origin:50% 100%;
+ background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.26) 70%,rgba(255,255,255,.4));
+ border:1px solid rgba(255,255,255,.9);
+ box-shadow:0 10px 18px rgba(40,70,140,.30),inset 0 1px 0 #fff,inset 0 -5px 10px rgba(120,160,230,.28)}
+body.dark #sh{background:linear-gradient(180deg,rgba(210,225,255,.38),rgba(150,170,230,.12) 70%,rgba(190,205,255,.24));border-color:rgba(220,230,255,.5);box-shadow:0 10px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.5)}
+#row{position:absolute;left:0;right:0;bottom:15px;display:flex;justify-content:center;align-items:flex-end;gap:12px}
 .d{position:relative;border:0;background:none;padding:0;cursor:pointer;transform-origin:50% 100%;transition:transform .12s ease-out;
- -webkit-box-reflect:below -3px linear-gradient(transparent 55%,rgba(255,255,255,.34))}
-.d .ico,.d img{box-shadow:0 8px 16px rgba(30,50,110,.35),inset 0 1px 0 rgba(255,255,255,.55)}
-.d::after{content:attr(data-l);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) scale(.9);white-space:nowrap;font-size:12px;padding:4px 10px;border-radius:10px;
- background:rgba(255,255,255,.92);color:#1d2340;box-shadow:0 4px 12px rgba(30,50,110,.3);opacity:0;pointer-events:none;transition:opacity .12s,transform .12s;-webkit-box-reflect:none}
+ -webkit-box-reflect:below -2px linear-gradient(transparent 58%,rgba(255,255,255,.32))}
+.d .ico,.d img{box-shadow:0 6px 12px rgba(30,50,110,.33),inset 0 1px 0 rgba(255,255,255,.55)}
+.d::after{content:attr(data-l);position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%) scale(.9);white-space:nowrap;font-size:12px;padding:3px 9px;border-radius:9px;
+ background:rgba(255,255,255,.95);color:#1d2340;box-shadow:0 4px 12px rgba(30,50,110,.3);opacity:0;pointer-events:none;transition:opacity .12s,transform .12s;-webkit-box-reflect:none}
 .d:hover::after{opacity:1;transform:translateX(-50%) scale(1)}
 body.dark .d::after{background:rgba(30,34,66,.95);color:#fff}
-.lg{margin:0 6px}
-.lg img{border-radius:26%;box-shadow:0 0 0 2px rgba(255,255,255,.7),0 0 26px rgba(90,210,140,.7),0 8px 18px rgba(30,50,110,.4)!important}
-body.nocomp{background:#dfe9fb}
-body.nocomp #sh{left:6px;right:6px}
+.lg{margin:0 4px}
+.lg img{border-radius:26%;box-shadow:0 0 0 2px rgba(255,255,255,.7),0 0 20px rgba(90,210,140,.7),0 6px 14px rgba(30,50,110,.4)!important}
 </style></head><body>
-<div id="sh"></div><div id="row"></div>
+<div id="bgw"></div><div id="sh"></div><div id="row"></div>
 <script>
-if(location.search.indexOf('nocomp')>-1)document.body.classList.add('nocomp');
-var A=[['files','Файлы','app:files'],['browser','Браузер','app:browser'],['feed','Лента','app:feed'],['chat','Чаты','app:chat'],'L',['music','Мои коллекции','app:music'],['store','Магазин','app:store'],['settings','Настройки','app:settings']];
+var Q={};location.search.slice(1).split('&').forEach(function(p){p=p.split('=');Q[p[0]]=+p[1]});
+var bg=document.getElementById('bgw');bg.style.left=-(Q.x||0)+'px';bg.style.top=-(Q.y||0)+'px';bg.style.width=(Q.sw||1366)+'px';bg.style.height=(Q.sh||768)+'px';
+var A=[['files','Файлы','app:files'],['browser','Браузер','app:browser'],['chat','Чаты','app:chat'],'L',['music','Мои коллекции','app:music'],['store','Магазин','app:store'],['settings','Настройки','app:settings']];
 var row=document.getElementById('row');
-row.innerHTML=A.map(function(a){return a=='L'?'<button class="d lg" data-a="menu" data-l="Меню">'+ICON('logo',64)+'</button>':'<button class="d" data-a="'+a[2]+'" data-l="'+a[1]+'">'+ICON(a[0],54)+'</button>'}).join('');
+row.innerHTML=A.map(function(a){return a=='L'?'<button class="d lg" data-a="menu" data-l="Меню">'+ICON('logo',50)+'</button>':'<button class="d" data-a="'+a[2]+'" data-l="'+a[1]+'">'+ICON(a[0],42)+'</button>'}).join('');
 var ds=[].slice.call(row.children);
-function mag(x){ds.forEach(function(d){var r=d.getBoundingClientRect(),c=r.left+r.width/2,k=Math.max(0,1-Math.abs(x-c)/120),s=1+.42*k*k;d.style.transform='translateY('+(-(s-1)*14)+'px) scale('+s.toFixed(3)+')'})}
+function mag(x){ds.forEach(function(d){var r=d.getBoundingClientRect(),c=r.left+r.width/2,k=Math.max(0,1-Math.abs(x-c)/100),s=1+.32*k*k;d.style.transform='translateY('+(-(s-1)*10)+'px) scale('+s.toFixed(3)+')'})}
 document.addEventListener('mousemove',function(e){mag(e.clientX)});
 document.addEventListener('mouseleave',function(){ds.forEach(function(d){d.style.transform=''})});
 document.body.onclick=function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;snd('click');

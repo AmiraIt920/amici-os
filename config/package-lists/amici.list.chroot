@@ -89,8 +89,7 @@ fonts-noto-color-emoji
 fonts-noto-core
 fonts-dejavu-core
 
-# --- v0.7: композитор (стеклянный док), сессия пользователя, звук и Bluetooth ---
-picom
+# --- v0.7: сессия пользователя, звук и Bluetooth ---
 dbus-user-session
 dbus-x11
 libpam-systemd

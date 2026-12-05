@@ -1,7 +1,8 @@
 #!/bin/sh
-# Для кнопки «Скачать и установить»: снимок, затем обновление с проверкой подписей (apt)
-set -e
-/usr/local/sbin/amici-snapshot
-apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confold upgrade
-echo "Готово"
+# Для кнопки «Установить»: снимок, затем полное обновление всех пакетов Linux и Amici (с проверкой подписей apt)
+/usr/local/sbin/amici-snapshot || true
+export DEBIAN_FRONTEND=noninteractive
+apt-get update || exit 1
+apt-get -y -o Dpkg::Options::=--force-confold full-upgrade || exit 1
+apt-get -y autoremove --purge >/dev/null 2>&1 || true
+echo "Готово. Если обновлялось ядро, перезагрузи компьютер."

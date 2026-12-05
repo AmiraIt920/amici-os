@@ -1,7 +1,30 @@
 #!/bin/sh
-# Проигрывает системный звук: amici-sound startup|click|notify|error
-F="/usr/share/amici/sounds/$1.wav"
-[ -f "$F" ] || exit 0
-for P in pw-play paplay aplay; do
-  if command -v $P >/dev/null 2>&1; then $P "$F" >/dev/null 2>&1 & exit 0; fi
+# Проигрывает системный звук: amici-sound startup|shutdown|click|notify|error|volume
+# Ищет файл сначала в ~/.config/amici/sound, потом в /usr/share/amici/sound (папка sound в проекте).
+N="$1"
+case "$N" in startup|shutdown|click|notify|error|volume) ;; *) exit 0;; esac
+LOG=/tmp/amici-sound.log
+play() {
+  F="$1"
+  case "$F" in
+    *.mp3|*.opus|*.oga) ORDER="gst pw pa";;
+    *) ORDER="pw pa gst al";;
+  esac
+  for P in $ORDER; do
+    case "$P" in
+      pw) command -v pw-play >/dev/null 2>&1 && { pw-play "$F" >>"$LOG" 2>&1 && return 0; };;
+      pa) command -v paplay >/dev/null 2>&1 && { paplay "$F" >>"$LOG" 2>&1 && return 0; };;
+      gst) command -v gst-play-1.0 >/dev/null 2>&1 && { gst-play-1.0 --no-interactive -q "$F" >>"$LOG" 2>&1 && return 0; };;
+      al) case "$F" in *.wav) command -v aplay >/dev/null 2>&1 && { aplay -q "$F" >>"$LOG" 2>&1 && return 0; };; esac;;
+    esac
+  done
+  echo "не удалось проиграть $F" >>"$LOG"
+  return 1
+}
+for D in "$HOME/.config/amici/sound" /usr/share/amici/sound; do
+  for E in wav ogg oga opus flac mp3; do
+    F="$D/$N.$E"
+    if [ -f "$F" ]; then play "$F" & exit 0; fi
+  done
 done
+exit 0

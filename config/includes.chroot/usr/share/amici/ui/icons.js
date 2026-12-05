@@ -38,13 +38,28 @@ code:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
 sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>',
 battery:'<rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v3"/>',
 send:'<path d="M4 12 20 4l-5 16-3-7z"/>',
-globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>'};
-var C={files:['#7aa2ff','#4f6df0'],browser:['#ffbe5c','#f27a2a'],terminal:['#57627a','#2b3345'],wifi:['#3cc8ff','#1e7ee6'],chat:['#5fe08c','#1fa760'],store:['#ff7ab8','#d6407f'],settings:['#8f9bb3','#5b6785'],power:['#ff7a7a','#e04545'],volume:['#8f7bff','#5b45e0'],mute:['#8f9bb3','#5b6785'],feed:['#7a8cff','#5a4be0'],users:['#3cc8ff','#2b8fe8'],memories:['#ffcf5c','#f09a20'],game:['#ffa24d','#e8602a'],music:['#ff6b8b','#d6336f'],radio:['#7a8599','#47516a'],mic:['#ff7ab8','#c5389f'],heart:['#ff7aa8','#e03a6e'],trophy:['#ffcf5c','#e8a020'],map:['#4fd1c5','#1e9e96'],car:['#5fe08c','#1fa760'],pulse:['#ff7a7a','#e04545'],wallet:['#4fd18a','#1e9e5e'],tag:['#ff9d5c','#e0602a'],poll:['#6c8cff','#4a5be0'],image:['#4fd1c5','#2b8fe8'],info:['#8f9bb3','#5b6785'],user:['#8f7bff','#5b45e0'],install:['#ff7ab8','#d6407f'],update:['#4fd18a','#1e9e5e'],drivers:['#4fd1c5','#1e9e96'],office:['#6c8cff','#3b5be0'],palette:['#ff7ab8','#f0792c'],video:['#ff6b6b','#d63a3a'],code:['#57627a','#2b3345'],sun:['#ffcf5c','#f09a20'],battery:['#4fd18a','#1e9e5e'],send:['#5fe08c','#1fa760'],globe:['#3cc8ff','#1e7ee6']};
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+bluetooth:'<path d="M7 7l10 10-5 4V3l5 4L7 17"/>',
+keyboard:'<rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14h10"/>',
+printer:'<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
+display:'<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16v4"/>',
+play:'<path d="M8 5l11 7-11 7z"/>',
+pause:'<path d="M8 5v14M16 5v14"/>',
+next:'<path d="M6 5l9 7-9 7zM18 5v14"/>',
+prev:'<path d="M18 5l-9 7 9 7zM6 5v14"/>',
+comment:'<path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-5 4v-4H7a3 3 0 0 1-3-3z"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+refresh:'<path d="M20 11a8 8 0 0 0-14.3-4.3L4 9M4 5v4h4M4 13a8 8 0 0 0 14.3 4.3L20 15M20 19v-4h-4"/>',
+cloud:'<path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1-.5 8.5z"/>',
+collection:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'};
+var C={files:['#7aa2ff','#4f6df0'],browser:['#ffbe5c','#f27a2a'],terminal:['#57627a','#2b3345'],wifi:['#3cc8ff','#1e7ee6'],chat:['#5fe08c','#1fa760'],store:['#ff7ab8','#d6407f'],settings:['#8f9bb3','#5b6785'],power:['#ff7a7a','#e04545'],volume:['#8f7bff','#5b45e0'],mute:['#8f9bb3','#5b6785'],feed:['#7a8cff','#5a4be0'],users:['#3cc8ff','#2b8fe8'],memories:['#ffcf5c','#f09a20'],game:['#ffa24d','#e8602a'],music:['#ff6b8b','#d6336f'],radio:['#7a8599','#47516a'],mic:['#ff7ab8','#c5389f'],heart:['#ff7aa8','#e03a6e'],trophy:['#ffcf5c','#e8a020'],map:['#4fd1c5','#1e9e96'],car:['#5fe08c','#1fa760'],pulse:['#ff7a7a','#e04545'],wallet:['#4fd18a','#1e9e5e'],tag:['#ff9d5c','#e0602a'],poll:['#6c8cff','#4a5be0'],image:['#4fd1c5','#2b8fe8'],info:['#8f9bb3','#5b6785'],user:['#8f7bff','#5b45e0'],install:['#ff7ab8','#d6407f'],update:['#4fd18a','#1e9e5e'],drivers:['#4fd1c5','#1e9e96'],office:['#6c8cff','#3b5be0'],palette:['#ff7ab8','#f0792c'],video:['#ff6b6b','#d63a3a'],code:['#57627a','#2b3345'],sun:['#ffcf5c','#f09a20'],battery:['#4fd18a','#1e9e5e'],send:['#5fe08c','#1fa760'],globe:['#3cc8ff','#1e7ee6'],bluetooth:['#5aa2ff','#2f62e0'],keyboard:['#8f9bb3','#5b6785'],printer:['#9aa6c0','#5b6785'],display:['#4fd1c5','#2b8fe8'],play:['#5fe08c','#1fa760'],pause:['#ffbe5c','#f27a2a'],next:['#8f7bff','#5b45e0'],prev:['#8f7bff','#5b45e0'],comment:['#5fe08c','#1fa760'],plus:['#7a8cff','#5a4be0'],trash:['#ff7a7a','#e04545'],refresh:['#4fd18a','#1e9e5e'],cloud:['#6fc3ff','#3b8fe8'],collection:['#ff6b8b','#d6336f']};
 var st=document.createElement('style');
 st.textContent='.ico{display:inline-flex;align-items:center;justify-content:center;border-radius:28%;position:relative;overflow:hidden;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -6px 12px rgba(0,0,0,.16),0 6px 14px rgba(0,0,0,.3)}.ico::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 52%)}.ico svg{position:relative;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}img.lg{border-radius:26%;display:block;object-fit:cover}';
 document.head.appendChild(st);
 window.ICON=function(n,sz){sz=sz||40;if(n=='logo')return '<img class="lg" src="/ui/logo.png" width="'+sz+'" height="'+sz+'">';
 var c=C[n]||['#8f9bb3','#5b6785'],p=P[n]||P.info;
 return '<span class="ico" style="width:'+sz+'px;height:'+sz+'px;background:linear-gradient(145deg,'+c[0]+','+c[1]+')"><svg viewBox="0 0 24 24" width="'+Math.round(sz*.56)+'" height="'+Math.round(sz*.56)+'">'+p+'</svg></span>'};
+window.GLYPH=function(n,sz,w){sz=sz||20;return '<svg viewBox="0 0 24 24" width="'+sz+'" height="'+sz+'" style="stroke:currentColor;fill:none;stroke-width:'+(w||1.9)+';stroke-linecap:round;stroke-linejoin:round;vertical-align:middle">'+(P[n]||P.info)+'</svg>'};
 window.ICONS=P;
 })();

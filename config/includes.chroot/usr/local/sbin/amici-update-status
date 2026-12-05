@@ -1,7 +1,27 @@
-#!/bin/sh
-# Для окна «Обновления»: печатает версию и число доступных обновлений
-VER=$(cat /etc/amici-release 2>/dev/null || echo "?")
-apt-get update -qq >/dev/null 2>&1 || true
-N=$(apt-get -s upgrade 2>/dev/null | grep -c '^Inst ')
-echo "version=$VER"
-echo "updates=$N"
+#!/usr/bin/env python3
+"""Для окна «Обновления»: печатает JSON с версией Amici и списком пакетов, которые можно обновить."""
+import json, re, subprocess
+def run(cmd, t=300):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=t).stdout
+    except Exception:
+        return ""
+try:
+    ver = open("/etc/amici-release").read().strip()
+except OSError:
+    ver = "?"
+subprocess.run(["apt-get", "update", "-qq"], capture_output=True, timeout=300)
+pk = []
+rx = re.compile(r"^Inst (\S+)(?: \[([^\]]+)\])? \((\S+) ([^\)]*)\)")
+for line in run(["apt-get", "-s", "full-upgrade"]).splitlines():
+    m = rx.match(line)
+    if not m:
+        continue
+    name, old, new, origin = m.groups()
+    origin = re.sub(r"\s*\[[^\]]*\]", "", origin).strip()
+    low = origin.lower()
+    pk.append({"name": name, "old": old or "", "new": new, "origin": origin,
+               "security": "security" in low, "amici": "amici" in low,
+               "kernel": name.startswith("linux-image")})
+pk.sort(key=lambda p: (not p["amici"], not p["security"], p["name"]))
+print(json.dumps({"version": ver, "updates": len(pk), "packages": pk[:500]}, ensure_ascii=False))

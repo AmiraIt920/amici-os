@@ -88,3 +88,28 @@ gstreamer1.0-libav
 fonts-noto-color-emoji
 fonts-noto-core
 fonts-dejavu-core
+
+# --- v0.7: композитор (стеклянный док), сессия пользователя, звук и Bluetooth ---
+picom
+dbus-user-session
+dbus-x11
+libpam-systemd
+pipewire-bin
+pipewire-pulse
+libspa-0.2-bluetooth
+bluez
+mpv
+gstreamer1.0-tools
+gstreamer1.0-plugins-ugly
+gstreamer1.0-alsa
+# --- v0.7: экраны и раскладка клавиатуры ---
+x11-xserver-utils
+x11-xkb-utils
+xkb-data
+# --- v0.7: принтеры ---
+cups
+cups-client
+cups-filters
+cups-bsd
+ipp-usb
+avahi-daemon

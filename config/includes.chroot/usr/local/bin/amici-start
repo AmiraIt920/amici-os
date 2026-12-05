@@ -1,11 +1,37 @@
 #!/bin/sh
-# Запуск рабочего стола Amici: локальный сервер, оболочка, мастер или установщик.
+# Запуск рабочего стола Amici: локальный сервер, звук, композитор, оболочка, мастер или установщик.
 export WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 if ! curl -fs http://127.0.0.1:8765/ping >/dev/null 2>&1; then
   nohup python3 /usr/local/lib/amici/local_server.py >/tmp/amici-local.log 2>&1 &
   sleep 1
 fi
+# звук: PipeWire через службы пользователя; если их нет, запускаем напрямую
 systemctl --user start pipewire pipewire-pulse wireplumber >/dev/null 2>&1
+sleep 1
+if ! pgrep -x pipewire >/dev/null 2>&1; then
+  pipewire >/tmp/amici-pipewire.log 2>&1 &
+  sleep 0.5
+  wireplumber >/tmp/amici-wireplumber.log 2>&1 &
+  pipewire-pulse >/tmp/amici-pulse.log 2>&1 &
+  sleep 1
+fi
+# ждём, пока звуковая система ответит (до 8 секунд)
+for i in 1 2 3 4 5 6 7 8; do
+  wpctl status >/dev/null 2>&1 && break
+  sleep 1
+done
+# первый запуск: включаем звук и ставим нормальную громкость
+if [ ! -f "$HOME/.config/amici/audio-init" ]; then
+  wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 >/dev/null 2>&1
+  wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.7 >/dev/null 2>&1
+  mkdir -p "$HOME/.config/amici" && touch "$HOME/.config/amici/audio-init"
+fi
+# композитор нужен для прозрачного стеклянного дока (без него док рисуется на сплошной подложке)
+if ! pgrep -x picom >/dev/null 2>&1 && command -v picom >/dev/null 2>&1; then
+  picom --backend xrender --config /dev/null >/tmp/amici-picom.log 2>&1 &
+  sleep 1
+fi
+/usr/local/bin/amici-kbd apply >/dev/null 2>&1
 python3 /usr/local/bin/amici-shell >/tmp/amici-shell.log 2>&1 &
 SH=$!
 sleep 7

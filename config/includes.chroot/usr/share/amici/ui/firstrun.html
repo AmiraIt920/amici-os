@@ -4,14 +4,14 @@
 <div class="nav" id="nav"><button class="btn" id="bk">Назад</button><button class="btn pri" id="nx">Далее</button></div></div></div>
 <div id="ov" style="display:none;position:fixed;inset:0;background:rgba(5,5,20,.85);align-items:center;justify-content:center;z-index:9"><div class="card" style="max-width:560px"><h1>Добро пожаловать в Amici</h1><p class="s">Установить систему на этот компьютер или сначала попробовать без установки?</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="oi">Установить Amici</button><button class="btn" id="ot">Попробовать без установки</button></div></div></div>
 <script>
-window.WIZ=true;var WN=['aurora','sunset','ocean','amber','forest','midnight','dawn','graphite'];
+window.WIZ=true;var WN=['cloud','sky','peach','lilac','mint','dusk','pearl','night'];
 var AV=['linear-gradient(135deg,#ff6ec7,#00c8ff)','linear-gradient(135deg,#7c5cff,#3fb88a)','linear-gradient(135deg,#ffb86b,#d9509b)','linear-gradient(135deg,#00c8ff,#7c5cff)'];
 var SEC=['@_Zone','@_Connect','@_Rooms','@_Memories','@_Travel','@_Trip','@_Vita','@_Market','@_Finance','@_Quest','@_Music','@_Onair','@_Play','@_Me','@_Flirt'];
-var S={theme:'dark',wallpaper:0,avatar:0,quick:['@_Zone','@_Rooms','@_Play','@_Travel','@_Music'],menu:'dock',feed:[1,1,1,1]};
+var S={theme:'light',wallpaper:0,avatar:0,quick:['@_Zone','@_Rooms','@_Play','@_Travel','@_Music'],menu:'dock',feed:[1,1,1,1]};
 var scr='welcome',mode='',wi=0,N=6,logged=false,msg='';
 var $=function(i){return document.getElementById(i)};
 function api(m,p,b){return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Amici-Local':'1'},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json()}).catch(function(){return{ok:false,detail:'нет связи с локальным сервером'}})}
-function look(){document.body.classList.toggle('light',S.theme=='light');var w=(S.wallpaper_local!=null?S.wallpaper_local:S.wallpaper)||0;document.body.style.backgroundImage="url('/wp/"+WN[w%8]+".png')"}
+function look(){document.body.classList.toggle('light',S.theme=='light');document.body.classList.toggle('dark',S.theme!='light');var w=(S.wallpaper_local!=null?S.wallpaper_local:S.wallpaper)||0;document.body.style.backgroundImage="url('/wp/"+WN[w%8]+".png')"}
 function rows(a,k,cur){return a.map(function(t){return '<div class="row'+(t[0]==cur?' sel':'')+'" data-k="'+k+'" data-v="'+t[0]+'"><span>'+t[1]+'<br><small>'+t[2]+'</small></span></div>'}).join('')}
 function errText(r){var e=r.errors||{},o=[];Object.keys(e).forEach(function(k){var v=e[k];o.push((k=='detail'||k=='non_field_errors'?'':k+': ')+(Array.isArray(v)?v.join(' '):v))});return o.join('; ')||r.detail||'Не удалось'}
 function dots(on,n){$('dots').innerHTML=Array.apply(null,Array(n)).map(function(_,i){return '<i style="flex:1;height:5px;border-radius:3px;background:currentColor;opacity:'+(i<=on?1:.25)+'"></i>'}).join('')}
@@ -27,7 +27,7 @@ else if(scr=='w'){dots(wi,N);bk.style.visibility=(wi==0&&mode=='register')?'hidd
 else if(scr=='done'){h.textContent='Готово';s.textContent=msg;b.innerHTML='<div class="row">Твоя Amici настроена</div>';bk.style.visibility='hidden';nx.textContent='Начать'}
 look()}
 function wiz(h,s,b){
-if(wi==0){h.textContent='Тема';s.textContent='Светлая или тёмная';b.innerHTML=rows([['dark','Тёмная тема','мягкое стекло и глубина'],['light','Светлая тема','светлое стекло']],'theme',S.theme)}
+if(wi==0){h.textContent='Тема';s.textContent='Светлая или тёмная';b.innerHTML=rows([['light','Светлая тема','воздушное стекло и облака'],['dark','Тёмная тема','мягкое стекло и глубина']],'theme',S.theme)}
 if(wi==1){h.textContent='Обои';s.textContent='Их можно поменять позже. На этом компьютере можно поставить свои.';b.innerHTML=WN.map(function(n,i){return '<button class="sw'+(i==S.wallpaper?' sel':'')+'" data-k="wallpaper" data-v="'+i+'" style="background:url(/wp/'+n+'.png) center/cover"></button>'}).join('')}
 if(wi==2){h.textContent='Аватар';s.textContent='';b.innerHTML=AV.map(function(g,i){return '<button class="sw'+(i==S.avatar?' sel':'')+'" data-k="avatar" data-v="'+i+'" style="width:72px;height:72px;background:'+g+'"></button>'}).join('')}
 if(wi==3){h.textContent='Быстрый доступ';s.textContent='Выбери до 5 разделов · '+S.quick.length+'/5';b.innerHTML=SEC.map(function(t){return '<span class="chip'+(S.quick.indexOf(t)>-1?' on':'')+'" data-k="quick" data-v="'+t+'">'+t+'</span>'}).join('')}

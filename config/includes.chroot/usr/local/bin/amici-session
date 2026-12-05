@@ -2,6 +2,7 @@
 # Сессия Amici: Openbox + рабочий стол Amici. Если оболочка не запустилась, открывается Xfce.
 export XDG_CURRENT_DESKTOP=Amici XDG_SESSION_DESKTOP=amici
 /usr/local/bin/amici-openbox-setup 2>/dev/null
+/usr/local/bin/amici-kbd apply >/dev/null 2>&1
 openbox >/tmp/amici-openbox.log 2>&1 &
 WM=$!
 sleep 1

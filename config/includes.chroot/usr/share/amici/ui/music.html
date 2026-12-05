@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Мои коллекции</title><script>window.NOWP=true</script><script src="/ui/theme.js"></script><script src="/ui/icons.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1d26;color:#d6dbea;font-family:system-ui,"Noto Sans",sans-serif;user-select:none;-webkit-user-select:none}
+body{display:flex;flex-direction:column;padding:10px;gap:10px;background:linear-gradient(180deg,#2a2d3a,#161821)}
+.top{display:flex;gap:12px;background:linear-gradient(180deg,#3a3f52,#232634);border:1px solid #4b5068;border-radius:14px;padding:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.lcd{flex:1;background:#06120c;border:2px inset #1f3a2c;border-radius:8px;padding:10px 14px;color:#38ff8c;font-family:"DejaVu Sans Mono",monospace;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ti{white-space:nowrap;overflow:hidden;font-size:17px}.ti span{display:inline-block;padding-right:60px}
+.ti.sc span{animation:mq 14s linear infinite}@keyframes mq{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+.tm{display:flex;justify-content:space-between;font-size:13px;opacity:.85}
+canvas{width:100%;height:42px;display:block}
+.vz{width:230px;flex:none;display:flex;flex-direction:column;gap:8px}
+#yt{width:230px;height:130px;border-radius:8px;overflow:hidden;background:#000;border:1px solid #4b5068}#yt iframe{width:100%;height:100%;border:0}
+.ph{display:flex;align-items:center;justify-content:center;height:100%;font-size:12px;color:#7d86a3;text-align:center;padding:8px}
+.ct{display:flex;gap:8px;align-items:center;padding:0 2px}
+.cb{width:44px;height:36px;border-radius:10px;border:1px solid #5a6080;background:linear-gradient(180deg,#4a5068,#2d3142);color:#e8ecff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.cb:active{filter:brightness(.8)}.cb.on{background:linear-gradient(180deg,#2f9d62,#1e6b42);border-color:#46d58a}
+.cb.big{width:54px}
+input[type=range]{accent-color:#38ff8c}
+#seek{flex:1}#vol{width:110px}
+.mid{flex:1;display:flex;gap:10px;min-height:0}
+.pl{width:250px;flex:none;background:#10121a;border:1px solid #373b50;border-radius:12px;overflow:auto;padding:6px}
+.pl .h{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#7d86a3;padding:8px 8px 4px}
+.pi{display:flex;gap:10px;align-items:center;padding:8px;border-radius:9px;cursor:pointer;font-size:14px}
+.pi:hover{background:#1e2230}.pi.on{background:#233a2f;color:#38ff8c}
+.pi img{width:34px;height:34px;border-radius:7px;object-fit:cover;background:#2a2e40;flex:none}
+.pi small{display:block;color:#7d86a3;font-size:11px}.pi .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr{flex:1;background:#10121a;border:1px solid #373b50;border-radius:12px;overflow:auto;padding:6px}
+.tk{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:9px;cursor:pointer;font-size:14px}
+.tk:hover{background:#1e2230}.tk.on{background:#233a2f;color:#38ff8c}.tk.dis{opacity:.45}
+.tk .no{width:26px;text-align:right;color:#6a728f;font-size:12px}.tk .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tk small{color:#7d86a3}
+.msg{padding:30px;text-align:center;color:#7d86a3;font-size:14px}
+.lg{display:flex;gap:8px;align-items:center;font-size:12px;color:#7d86a3}
+</style></head><body>
+<div class="top">
+ <div class="lcd"><div class="ti" id="ti"><span id="tt">Выбери песню справа</span></div><canvas id="vz" width="520" height="42"></canvas><div class="tm"><span id="tc">00:00</span><span id="md"></span><span id="td">00:00</span></div></div>
+ <div class="vz"><div id="yt"><div class="ph">Здесь появится видео. Звук идёт через YouTube.</div></div></div>
+</div>
+<div class="ct"><button class="cb" id="bp" title="Предыдущая"></button><button class="cb big" id="bpl" title="Воспроизвести / пауза"></button><button class="cb" id="bs" title="Стоп"></button><button class="cb" id="bn" title="Следующая"></button>
+ <input type="range" id="seek" min="0" max="1000" value="0"><button class="cb" id="bsh" title="Вперемешку">&#8644;</button><button class="cb" id="brp" title="Повтор">&#8635;</button><span style="color:#7d86a3">&#128266;</span><input type="range" id="vol" min="0" max="100" value="80"></div>
+<div class="mid"><div class="pl" id="pl"></div><div class="tr" id="tr"><div class="msg">Загрузка…</div></div></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+$('bp').innerHTML=GLYPH('prev',18);$('bn').innerHTML=GLYPH('next',18);$('bs').innerHTML='&#9632;';
+var LISTS=[],cur=-1,Q=[],qi=-1,eng='',YT=null,YTready=false,AU=new Audio(),pending=null,playing=false,shuf=false,rep=0,vol=80;
+// ── очередь и списки
+function allTracks(){var s={},o=[];LISTS.forEach(function(l){(l.songs||[]).forEach(function(t){if(!s[t.id]){s[t.id]=1;o.push(t)}})});return o}
+function drawPl(){var h='<div class="h">Мои плейлисты</div>'+'<div class="pi'+(cur==-2?' on':'')+'" data-l="-2"><div class="n">Все песни<small>'+allTracks().length+' треков</small></div></div>';
+ h+=LISTS.map(function(l,i){return '<div class="pi'+(cur==i?' on':'')+'" data-l="'+i+'">'+(l.cover_url?'<img src="'+esc(U(l.cover_url))+'">':'<img>')+'<div class="n">'+esc(l.name)+'<small>'+(l.songs||[]).length+' треков</small></div></div>'}).join('');$('pl').innerHTML=h}
+function listTracks(){return cur==-2?allTracks():((LISTS[cur]||{}).songs||[])}
+function yt(t){return (t.source||'').toLowerCase()=='youtube'&&t.external_id}
+function drawTr(){var a=listTracks();$('tr').innerHTML=a.length?a.map(function(t,i){var on=Q[qi]&&Q[qi].id==t.id&&Q.length&&inList();return '<div class="tk'+(yt(t)?'':' dis')+(on?' on':'')+'" data-i="'+i+'"><span class="no">'+(i+1)+'</span><span class="n">'+esc(t.title||'Без названия')+'</span><small>'+esc(t.artist||'')+(yt(t)?'':' · не YouTube')+'</small></div>'}).join(''):'<div class="msg">В плейлисте пока нет песен</div>'}
+function inList(){return true}
+// ── движок: YouTube iframe, при ошибке запасной вариант через аудио-поток
+function loadYT(){if(window.YT&&YT.Player)return initYT();var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=function(){YTready=false;if(pending)startAudio(pending)};document.head.appendChild(s)}
+window.onYouTubeIframeAPIReady=initYT;
+function initYT(){if(YT&&YT.Player&&!window._yp){$('yt').innerHTML='<div id="ytp"></div>';window._yp=new YT.Player('ytp',{width:'230',height:'130',host:'https://www.youtube.com',playerVars:{playsinline:1,controls:0,rel:0,origin:location.origin,modestbranding:1},events:{onReady:function(){YTready=true;window._yp.setVolume(vol);if(pending)startYT(pending)},onStateChange:function(e){if(e.data==0)next(true);if(e.data==1)playing=true;if(e.data==2)playing=false;ui()},onError:function(){if(pending)startAudio(pending)}}})}}
+function startYT(t){eng='yt';AU.pause();pending=t;if(!YTready){return}window._yp.loadVideoById(t.external_id);window._yp.setVolume(vol)}
+function startAudio(t){eng='audio';try{if(window._yp&&YTready)window._yp.stopVideo()}catch(e){}$('tt').textContent=(t.title||'')+' — загружаю звук…';
+ api('GET','/api/music/audio?video_id='+encodeURIComponent(t.external_id)).then(function(r){if(r&&r.audio_url){AU.src=r.audio_url;AU.volume=vol/100;AU.play().then(function(){playing=true;ui()}).catch(function(){fail(t)})}else fail(t,r)})}
+function fail(t,r){playing=false;$('tt').textContent='Не удалось проиграть: '+(t.title||'')+((r&&r.error)?' ('+r.error+')':'');ui();setTimeout(function(){next(true)},2500)}
+AU.onended=function(){next(true)};AU.onplay=function(){playing=true;ui()};AU.onpause=function(){playing=false;ui()};
+function playTrack(t){if(!t||!yt(t)){return}pending=t;playing=false;api('POST','/api/music/listen',{id:t.id});
+ if(window.YT&&YTready)startYT(t);else if(!window._yp){loadYT();eng='yt'}else if(!YTready){eng='yt'}else startAudio(t);
+ $('tt').textContent=(t.artist?t.artist+' — ':'')+(t.title||'');$('ti').classList.toggle('sc',$('tt').textContent.length>38);ui();drawTr()}
+function setQueue(list,i){Q=list.slice();qi=i;playTrack(Q[qi])}
+function step(d){if(!Q.length)return;var n=qi,t=0;do{n=shuf&&Q.length>1?Math.floor(Math.random()*Q.length):(n+d+Q.length)%Q.length;t++}while(!yt(Q[n])&&t<=Q.length);if(yt(Q[n])){qi=n;playTrack(Q[qi])}}
+function next(auto){if(auto&&rep==2){playTrack(Q[qi]);return}if(auto&&rep==0&&!shuf&&qi==Q.length-1){playing=false;ui();return}step(1)}
+function toggle(){if(!Q.length){var a=listTracks();var i=a.findIndex(yt);if(i>-1)setQueue(a,i);return}
+ if(eng=='audio'){playing?AU.pause():AU.play()}else if(window._yp&&YTready){playing?window._yp.pauseVideo():window._yp.playVideo()}}
+function stop(){try{if(window._yp&&YTready)window._yp.stopVideo()}catch(e){}AU.pause();playing=false;ui()}
+function fmt(s){s=Math.max(0,Math.floor(s||0));return ('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2)}
+function pos(){try{if(eng=='audio')return[AU.currentTime,AU.duration||0];if(window._yp&&YTready)return[window._yp.getCurrentTime(),window._yp.getDuration()]}catch(e){}return[0,0]}
+function ui(){$('bpl').innerHTML=GLYPH(playing?'pause':'play',20);$('md').textContent=(playing?'▶ ':'■ ')+(eng=='audio'?'аудио':(eng?'YouTube':''))}
+setInterval(function(){var p=pos();$('tc').textContent=fmt(p[0]);$('td').textContent=fmt(p[1]);if(p[1]&&!seeking)$('seek').value=Math.round(p[0]/p[1]*1000)},400);
+var seeking=false;$('seek').onmousedown=function(){seeking=true};$('seek').onchange=function(){var p=pos();var s=p[1]*(+this.value)/1000;if(eng=='audio')AU.currentTime=s;else if(window._yp)window._yp.seekTo(s,true);seeking=false};
+$('vol').oninput=function(){vol=+this.value;AU.volume=vol/100;if(window._yp&&YTready)window._yp.setVolume(vol)};
+$('bpl').onclick=toggle;$('bs').onclick=stop;$('bn').onclick=function(){step(1)};$('bp').onclick=function(){step(-1)};
+$('bsh').onclick=function(){shuf=!shuf;this.classList.toggle('on',shuf)};$('brp').onclick=function(){rep=(rep+1)%3;this.classList.toggle('on',rep>0);this.innerHTML=rep==2?'&#8635;1':'&#8635;'};
+$('pl').onclick=function(e){var l=e.target.closest('[data-l]');if(!l)return;cur=+l.dataset.l;drawPl();drawTr();snd('click')};
+$('tr').ondblclick=function(e){};
+$('tr').onclick=function(e){var t=e.target.closest('[data-i]');if(!t)return;var a=listTracks();var i=+t.dataset.i;if(!yt(a[i])){api('POST','/api/openurl',{url:a[i].url||''});return}setQueue(a,i)};
+// ── «Winamp»: бегущий эквалайзер
+var cv=$('vz'),cx=cv.getContext('2d'),bars=[];for(var b=0;b<48;b++)bars.push(0);
+setInterval(function(){cx.clearRect(0,0,cv.width,cv.height);for(var i=0;i<bars.length;i++){var t=playing?Math.random()*(.35+.65*Math.abs(Math.sin(Date.now()/700+i*.35))):0;bars[i]+= (t-bars[i])*.45;var h=Math.max(2,bars[i]*40);var g=cx.createLinearGradient(0,42,0,42-h);g.addColorStop(0,'#1fbf6a');g.addColorStop(.7,'#c8ff4a');g.addColorStop(1,'#ff9f3a');cx.fillStyle=g;cx.fillRect(i*10.8,42-h,8,h)}},60);
+// ── мультимедийные клавиши (play/next/prev/stop на клавиатуре)
+var lastSeq=null;setInterval(function(){api('GET','/api/media').then(function(m){if(lastSeq===null){lastSeq=m.seq;return}if(m.seq!=lastSeq){lastSeq=m.seq;if(m.action=='play')toggle();else if(m.action=='next')step(1);else if(m.action=='prev')step(-1);else if(m.action=='stop')stop()}})},700);
+document.addEventListener('keydown',function(e){if(e.code=='Space'){e.preventDefault();toggle()}else if(e.key=='ArrowRight')step(1);else if(e.key=='ArrowLeft')step(-1)});
+function init(){api('GET','/api/playlists').then(function(r){if(!r||!r.results){$('tr').innerHTML='<div class="msg">Войди в профиль Amici (меню → Настройки → Профиль), чтобы увидеть свои плейлисты</div>';$('pl').innerHTML='';return}
+ LISTS=r.results;cur=LISTS.length?0:-2;drawPl();drawTr();if(!LISTS.length)$('tr').innerHTML='<div class="msg">У тебя пока нет плейлистов. Создай их на сайте или в приложении, и они появятся здесь.</div>'})}
+ui();init();setInterval(function(){if(!playing&&!Q.length)init()},45000);
+</script><script src="/ui/social.js"></script></body></html>

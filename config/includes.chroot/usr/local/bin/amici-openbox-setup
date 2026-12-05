@@ -1,11 +1,28 @@
 #!/usr/bin/env python3
-"""Готовит настройки Openbox: резервирует место под док внизу экрана."""
+"""Готовит настройки Openbox: места под панель сверху и док снизу, горячие клавиши (мультимедиа и др.)."""
 import os, re, shutil
 d = os.path.expanduser("~/.config/openbox"); f = d + "/rc.xml"
 os.makedirs(d, exist_ok=True)
 if not os.path.exists(f) and os.path.exists("/etc/xdg/openbox/rc.xml"):
     shutil.copy("/etc/xdg/openbox/rc.xml", f)
-if os.path.exists(f):
-    x = open(f, encoding="utf8").read()
-    x = re.sub(r"(<margins>.*?<bottom>)\d+(</bottom>)", r"\g<1>84\2", x, count=1, flags=re.S)
-    open(f, "w", encoding="utf8").write(x)
+if not os.path.exists(f):
+    raise SystemExit(0)
+x = open(f, encoding="utf8").read()
+TOP, BOTTOM = 52, 96
+def margin(tag, v, s):
+    return re.sub(r"(<margins>.*?<%s>)\d+(</%s>)" % (tag, tag), r"\g<1>%d\2" % v, s, count=1, flags=re.S)
+x = margin("top", TOP, x); x = margin("bottom", BOTTOM, x)
+KEYS = [
+ ("XF86AudioRaiseVolume", "vol-up"), ("XF86AudioLowerVolume", "vol-down"), ("XF86AudioMute", "mute"),
+ ("XF86AudioMicMute", "mic-mute"), ("XF86MonBrightnessUp", "bright-up"), ("XF86MonBrightnessDown", "bright-down"),
+ ("XF86AudioPlay", "play"), ("XF86AudioPause", "play"), ("XF86AudioNext", "next"), ("XF86AudioPrev", "prev"),
+ ("XF86AudioStop", "stop"), ("XF86WWW", "browser"), ("XF86HomePage", "browser"), ("XF86Search", "menu"),
+ ("XF86Explorer", "files"), ("XF86MyComputer", "files"), ("W-e", "files"), ("W-space", "menu"),
+]
+block = "<!-- amici-keys -->\n" + "\n".join(
+    '<keybind key="%s"><action name="Execute"><command>/usr/local/bin/amici-key %s</command></action></keybind>' % (k, c)
+    for k, c in KEYS) + "\n<!-- /amici-keys -->\n"
+x = re.sub(r"<!-- amici-keys -->.*?<!-- /amici-keys -->\n?", "", x, flags=re.S)
+if "</keyboard>" in x:
+    x = x.replace("</keyboard>", block + "</keyboard>", 1)
+open(f, "w", encoding="utf8").write(x)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Оболочка Amici: слой рабочего стола (обои, стикеры, панели друзей и ленты) и док внизу."""
+"""Оболочка Amici: обои (на каждом экране), стеклянный док внизу, всплывающие меню и быстрые настройки."""
 import os
 os.environ.setdefault("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
 os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
@@ -9,9 +9,27 @@ gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); gi.require_v
 from gi.repository import Gtk, Gdk, GLib, WebKit2
 
 BASE = "http://127.0.0.1:8765/ui/"
-DOCK_H = 84
+DOCK_W, DOCK_H = 660, 96      # высота совпадает с местом, которое резервирует Openbox
+TOP_H = 52                    # верхняя панель (внутри desktop.html)
+MW, MH = 680, 560
+QW, QH = 380, 560
 
-def make(url, hint, x, y, w, h, below=False, above=False):
+
+def transparent_ok():
+    scr = Gdk.Screen.get_default()
+    for _ in range(30):  # ждём композитор до 3 секунд
+        if scr.is_composited() and scr.get_rgba_visual():
+            return True
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        GLib.usleep(100000)
+    return False
+
+
+COMP = transparent_ok()
+
+
+def make(url, hint, x, y, w, h, below=False, above=False, alpha=False):
     win = Gtk.Window()
     win.set_decorated(False)
     win.set_type_hint(hint)
@@ -22,8 +40,15 @@ def make(url, hint, x, y, w, h, below=False, above=False):
     win.set_size_request(w, h)
     if below: win.set_keep_below(True)
     if above: win.set_keep_above(True)
+    if alpha and COMP:
+        vis = win.get_screen().get_rgba_visual()
+        if vis:
+            win.set_visual(vis)
+        win.set_app_paintable(True)
     view = WebKit2.WebView()
     view.get_settings().set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+    if alpha and COMP:
+        view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
     view.load_uri(url)
     view.set_size_request(w, h)
     win.add(view)
@@ -32,43 +57,95 @@ def make(url, hint, x, y, w, h, below=False, above=False):
     win.resize(w, h)
     return win
 
-disp = Gdk.Display.get_default()
-mon = disp.get_primary_monitor() or disp.get_monitor(0)
-g = mon.get_geometry()
-make(BASE + "desktop.html", Gdk.WindowTypeHint.DESKTOP, g.x, g.y, g.width, g.height, below=True)
-make(BASE + "dock.html", Gdk.WindowTypeHint.DOCK, g.x, g.y + g.height - DOCK_H, g.width, DOCK_H, above=True)
-def popup(name, url, w, h, x, y):
-    win = make(BASE + url, Gdk.WindowTypeHint.UTILITY, x, y, w, h, above=True)
-    win.hide()
-    api = "http://127.0.0.1:8765/api/" + name
 
-    def close(*_a):
+def monitors():
+    disp = Gdk.Display.get_default()
+    prim = disp.get_primary_monitor() or disp.get_monitor(0)
+    geos, seen = [], set()
+    for i in range(disp.get_n_monitors()):
+        g = disp.get_monitor(i).get_geometry()
+        k = (g.x, g.y, g.width, g.height)
+        if k not in seen:  # при дублировании экранов окна не нужны дважды
+            seen.add(k); geos.append(g)
+    return prim.get_geometry(), geos
+
+
+class Popup:
+    def __init__(self, name, page, w, h, anchor):
+        self.name, self.w, self.h, self.anchor = name, w, h, anchor
+        self.api = "http://127.0.0.1:8765/api/" + name
+        self.win = make(BASE + page, Gdk.WindowTypeHint.UTILITY, 0, 0, w, h, above=True)
+        self.win.hide()
+        self.x = self.y = 0
+        self.win.connect("focus-out-event", self.close)
+        GLib.timeout_add(250, self.poll)
+
+    def place(self, g):
+        self.x, self.y = self.anchor(g, self.w, self.h)
+        if self.win.get_visible():
+            self.win.move(self.x, self.y)
+
+    def close(self, *_a):
         try:
-            req = urllib.request.Request(api, data=b'{"action":"close"}', method="POST",
+            req = urllib.request.Request(self.api, data=b'{"action":"close"}', method="POST",
                                          headers={"X-Amici-Local": "1", "Content-Type": "application/json"})
             urllib.request.urlopen(req, timeout=0.5)
         except Exception:
             pass
-        win.hide()
+        self.win.hide()
         return False
 
-    def poll():
+    def poll(self):
         try:
-            want = json.loads(urllib.request.urlopen(api, timeout=0.5).read()).get("open", False)
+            want = json.loads(urllib.request.urlopen(self.api, timeout=0.5).read()).get("open", False)
         except Exception:
             return True
-        if want and not win.get_visible():
-            win.show_all(); win.move(x, y); win.present()
-        elif not want and win.get_visible():
-            win.hide()
+        if want and not self.win.get_visible():
+            self.win.show_all(); self.win.move(self.x, self.y); self.win.present()
+        elif not want and self.win.get_visible():
+            self.win.hide()
         return True
 
-    win.connect("focus-out-event", close)
-    GLib.timeout_add(250, poll)
-    return win
 
-MW, MH = 680, 560
-popup("menu", "menu.html", MW, MH, g.x + (g.width - MW) // 2, g.y + g.height - DOCK_H - MH - 8)
-QW, QH = 360, 500
-popup("quick", "quick.html", QW, QH, g.x + g.width - QW - 12, g.y + g.height - DOCK_H - QH - 8)
+POPUPS = [
+    Popup("menu", "menu.html", MW, MH, lambda g, w, h: (g.x + (g.width - w) // 2, g.y + g.height - DOCK_H - h - 4)),
+    Popup("quick", "quick.html", QW, QH, lambda g, w, h: (g.x + g.width - w - 14, g.y + TOP_H + 2)),
+]
+STATE = {"wins": []}
+
+
+def layout(*_a):
+    for w in STATE["wins"]:
+        w.destroy()
+    STATE["wins"] = []
+    prim, geos = monitors()
+    for g in geos:
+        if (g.x, g.y) == (prim.x, prim.y):
+            STATE["wins"].append(make(BASE + "desktop.html", Gdk.WindowTypeHint.DESKTOP, g.x, g.y, g.width, g.height, below=True))
+        else:  # дополнительный экран: только обои
+            STATE["wins"].append(make(BASE + "wallpaper.html", Gdk.WindowTypeHint.DESKTOP, g.x, g.y, g.width, g.height, below=True))
+    x = prim.x + (prim.width - DOCK_W) // 2
+    y = prim.y + prim.height - DOCK_H
+    STATE["wins"].append(make(BASE + "dock.html" + ("" if COMP else "?nocomp=1"), Gdk.WindowTypeHint.DOCK, x, y, DOCK_W, DOCK_H,
+                              above=True, alpha=True))
+    for p in POPUPS:
+        p.place(prim)
+    return False
+
+
+PENDING = {"id": 0}
+
+
+def relayout_later(*_a):
+    # экраны подключаются по очереди: ждём, пока всё успокоится
+    if PENDING["id"]:
+        GLib.source_remove(PENDING["id"])
+    PENDING["id"] = GLib.timeout_add(1500, lambda: (PENDING.update(id=0), layout(), False)[2])
+
+
+layout()
+disp = Gdk.Display.get_default()
+disp.connect("monitor-added", relayout_later)
+disp.connect("monitor-removed", relayout_later)
+Gdk.Screen.get_default().connect("size-changed", relayout_later)
 Gtk.main()

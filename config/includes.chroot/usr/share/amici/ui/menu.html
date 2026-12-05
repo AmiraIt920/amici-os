@@ -1,30 +1,29 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Меню</title><script src="/ui/icons.js"></script><script src="/ui/theme.js"></script>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Меню</title><script src="/ui/icons.js"></script><link rel="stylesheet" href="/ui/popup.css"><script src="/ui/theme.js"></script>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans",sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
-body{background:linear-gradient(160deg,#262158,#14122f 60%,#0e0d26);border:1px solid rgba(255,255,255,.28);display:flex;flex-direction:column;padding:16px}
-#q{width:100%;padding:12px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;font-size:15px;outline:0;margin-bottom:6px}
-#q::placeholder{color:#fff;opacity:.6}
+body{gap:0}
+#q{width:100%;padding:12px 16px;border-radius:16px;border:1px solid rgba(40,70,160,.28);background:rgba(255,255,255,.7);color:inherit;font-size:15px;outline:0;margin-bottom:6px}
+body.dark #q{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.12)}
+#q::placeholder{color:inherit;opacity:.55}
 #list{flex:1;overflow:auto;padding-right:4px}
 h3{margin:12px 0 6px;font-size:12px;font-weight:500;letter-spacing:.6px;text-transform:uppercase;opacity:.65}
 .g{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
-.t{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;font:inherit;font-size:12px;padding:10px 4px;border-radius:16px;cursor:pointer;text-align:center}
-.t:hover{background:rgba(255,255,255,.14)}
-.f{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.15);font-size:14px}
+.t{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:inherit;font:inherit;font-size:12px;padding:10px 4px;border-radius:16px;cursor:pointer;text-align:center}
+.t:hover{background:rgba(60,90,200,.12)}
+body.dark .t:hover{background:rgba(255,255,255,.14)}
+.f{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(60,90,180,.2);font-size:14px}
+body.dark .f{border-color:rgba(255,255,255,.15)}
 .f span.n{flex:1;opacity:.85;display:flex;align-items:center;gap:8px}
-.b{font:inherit;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:7px 14px;font-size:13px;cursor:pointer}
-</style></head><body>
-<input id="q" placeholder="Найти приложение или раздел">
+</style></head><body class="light"><input id="q" placeholder="Найти приложение или раздел">
 <div id="list"></div>
 <div class="f"><span class="n" id="who">Профиль Amici</span><button class="b" data-a="app:settings">Настройки</button><button class="b" data-a="pw:reboot">Перезагрузка</button><button class="b" data-a="pw:poweroff">Выключить</button></div>
 <script>
 var C=[
 ['Интернет',[['Браузер','browser','app:browser'],['Магазин','store','app:store'],['Wi‑Fi','wifi','app:wifi']]],
-['Общение',[['Лента','feed','web:/'],['Чаты','chat','app:chat'],['Люди','users','web:/user/friends/'],['Группы','users','web:/user/groups/'],['Воспоминания','memories','web:/memories/']]],
-['Развлечения',[['Игры','game','web:/minigames/'],['Радио','radio','web:/radio/'],['Караоке','mic','web:/karaoke/'],['Знакомства','heart','web:/dating/'],['Квесты','trophy','web:/quest/'],['Галерея','image','web:/gallery/']]],
+['Общение',[['Лента','feed','app:feed'],['Лента на сайте','globe','web:/'],['Чаты','chat','app:chat'],['Люди','users','web:/user/friends/'],['Группы','users','web:/user/groups/'],['Воспоминания','memories','web:/memories/']]],
+['Развлечения',[['Мои коллекции','music','app:music'],['Игры','game','web:/minigames/'],['Радио','radio','web:/radio/'],['Караоке','mic','web:/karaoke/'],['Знакомства','heart','web:/dating/'],['Квесты','trophy','web:/quest/'],['Галерея','image','web:/gallery/']]],
 ['Путешествия',[['Маршруты','map','web:/travel/'],['Поездки','car','web:/rides/']]],
 ['Жизнь',[['Здоровье','pulse','web:/vita/'],['Финансы','wallet','web:/finance/'],['Объявления','tag','web:/classifieds/'],['Опросы','poll','web:/polls/']]],
-['Система',[['Файлы','files','app:files'],['Терминал','terminal','app:terminal'],['Настройки','settings','app:settings'],['Драйверы','drivers','app:drivers'],['Обновления','update','app:updates'],['Установить Amici','install','app:install']]],
+['Система',[['Файлы','files','app:files'],['Терминал','terminal','app:terminal'],['Настройки','settings','app:settings'],['Bluetooth','bluetooth','app:bluetooth'],['Принтеры','printer','app:printers'],['Клавиатура','keyboard','app:keyboard'],['Экраны','display','app:displays'],['Драйверы','drivers','app:drivers'],['Обновления','update','app:updates'],['Установить Amici','install','app:install']]],
 ['О нас',[['Об Amici','info','web:/user/about/'],['Профиль на сайте','user','web:/user/profile/']]]];
 function draw(f){f=(f||'').toLowerCase();document.getElementById('list').innerHTML=C.map(function(c){var it=c[1].filter(function(x){return !f||x[0].toLowerCase().indexOf(f)>-1||c[0].toLowerCase().indexOf(f)>-1});
  return it.length?'<h3>'+c[0]+'</h3><div class="g">'+it.map(function(x){return '<button class="t" data-a="'+x[2]+'">'+ICON(x[1],46)+x[0]+'</button>'}).join('')+'</div>':''}).join('')}

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Обработчик мультимедийных клавиш (в том числе на Bluetooth-клавиатуре).
+# Использование: amici-key vol-up|vol-down|mute|mic-mute|bright-up|bright-down|play|next|prev|stop|browser|files|menu
+post() { curl -s -m 3 -X POST -H 'X-Amici-Local: 1' -H 'Content-Type: application/json' "http://127.0.0.1:8765/api/$1" -d "$2" >/dev/null 2>&1; }
+SINK=@DEFAULT_AUDIO_SINK@
+case "$1" in
+  vol-up)      wpctl set-mute $SINK 0; wpctl set-volume -l 1.0 $SINK 5%+; post sound '{"name":"volume"}';;
+  vol-down)    wpctl set-volume $SINK 5%-; post sound '{"name":"volume"}';;
+  mute)        wpctl set-mute $SINK toggle;;
+  mic-mute)    wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle;;
+  bright-up)   brightnessctl -q set 5%+;;
+  bright-down) brightnessctl -q -n 5 set 5%-;;
+  play|next|prev|stop) post media "{\"action\":\"$1\"}";;
+  browser)     post launch '{"app":"browser"}';;
+  files)       post launch '{"app":"files"}';;
+  menu)        post menu '{"action":"toggle"}';;
+esac
+exit 0

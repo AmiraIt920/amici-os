@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Управление принтерами (запускается от root через sudo из окна «Настройки»).
+Команды: discover | models ТЕКСТ | add ИМЯ URI [МОДЕЛЬ] | remove ИМЯ | default ИМЯ | enable ИМЯ | disable ИМЯ
+         test ИМЯ | cancel ИМЯ | option ИМЯ КЛЮЧ ЗНАЧЕНИЕ"""
+import re, subprocess, sys
+a = sys.argv[1:]
+if not a:
+    sys.exit("команда не указана")
+NAME = re.compile(r"^[A-Za-z0-9_-]{1,60}$")
+KEY = re.compile(r"^[A-Za-z0-9_.-]{1,60}$")
+VAL = re.compile(r"^[A-Za-z0-9_.,:+-]{1,60}$")
+URI = re.compile(r"^(ipp|ipps|http|https|socket|lpd|usb|dnssd|hp|hpfax)://[^\s;|&`$<>\"']{1,300}$")
+MODEL = re.compile(r"^[A-Za-z0-9_.:/+()-]{1,200}$")
+
+def run(cmd, t=60):
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=t)
+    sys.stdout.write(r.stdout); sys.stderr.write(r.stderr)
+    return r.returncode
+
+def need(n):
+    if len(a) < n:
+        sys.exit("не хватает параметров")
+
+c = a[0]
+if c == "discover":
+    r = subprocess.run(["lpinfo", "-v"], capture_output=True, text=True, timeout=40)
+    for l in r.stdout.splitlines():
+        if re.match(r"^(network|direct) (ipp|ipps|dnssd|usb|socket|lpd|hp)", l):
+            print(l)
+elif c == "models":
+    need(2)
+    q = re.sub(r"[^A-Za-z0-9 ._+-]", "", " ".join(a[1:]))[:60]
+    r = subprocess.run(["lpinfo", "--make-and-model", q, "-m"], capture_output=True, text=True, timeout=60)
+    print("\n".join(r.stdout.splitlines()[:40]))
+elif c == "add":
+    need(3)
+    if not NAME.match(a[1]) or not URI.match(a[2]):
+        sys.exit("неверное имя или адрес принтера")
+    model = a[3] if len(a) > 3 else "everywhere"
+    if model != "everywhere" and not MODEL.match(model):
+        sys.exit("неверная модель")
+    rc = run(["lpadmin", "-p", a[1], "-E", "-v", a[2], "-m", model])
+    if rc == 0:
+        d = subprocess.run(["lpstat", "-d"], capture_output=True, text=True).stdout
+        if "no system default" in d:
+            run(["lpadmin", "-d", a[1]])
+    sys.exit(rc)
+elif c in ("remove", "default", "enable", "disable", "test", "cancel"):
+    need(2)
+    if not NAME.match(a[1]):
+        sys.exit("неверное имя принтера")
+    cmd = {"remove": ["lpadmin", "-x", a[1]], "default": ["lpadmin", "-d", a[1]], "enable": ["cupsenable", a[1]],
+           "disable": ["cupsdisable", a[1]], "test": ["lp", "-d", a[1], "/usr/share/cups/data/testprint"],
+           "cancel": ["cancel", "-a", a[1]]}[c]
+    sys.exit(run(cmd))
+elif c == "option":
+    need(4)
+    if not (NAME.match(a[1]) and KEY.match(a[2]) and VAL.match(a[3])):
+        sys.exit("неверные параметры")
+    sys.exit(run(["lpadmin", "-p", a[1], "-o", "%s=%s" % (a[2], a[3])]))
+else:
+    sys.exit("неизвестная команда")

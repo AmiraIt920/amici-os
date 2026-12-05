@@ -2,40 +2,54 @@
 <style>
 body{overflow:hidden}
 .app{display:flex;height:100vh;padding:14px;gap:14px}
-.nv{width:210px;flex:none;display:flex;flex-direction:column;gap:4px}
-.nv button{display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;border-radius:14px;padding:8px 10px;font-size:14px;cursor:pointer;color:inherit}
-.nv button.on,.nv button:hover{background:rgba(255,255,255,.18)}
+.nv{width:210px;flex:none;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.nv button{display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;border-radius:14px;padding:7px 10px;font-size:14px;cursor:pointer;color:inherit}
+.nv button.on,.nv button:hover{background:rgba(70,100,200,.16)}
+body.dark .nv button.on,body.dark .nv button:hover{background:rgba(255,255,255,.18)}
 .main{flex:1;overflow:auto}
 .main h2{margin:0 0 14px;font-weight:400;font-size:22px}
 .sec{font-size:13px;opacity:.75;margin:16px 0 8px}
 .wg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .wg img{width:100%;height:76px;object-fit:cover;border-radius:12px;border:3px solid transparent;cursor:pointer;display:block}
-.wg img.sel{border-color:#5fe08c}
+.wg img.sel{border-color:#3fbf7f}
 iframe{width:100%;height:calc(100vh - 100px);border:0;background:none}
-.rg{display:flex;align-items:center;gap:12px;margin-bottom:8px}.rg input{flex:1;accent-color:#5fe08c}
-.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.15);font-size:14px}
+.rg{display:flex;align-items:center;gap:12px;margin-bottom:8px}.rg input{flex:1;accent-color:#3fbf7f}
+.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(80,100,160,.2);font-size:14px}
+.it2{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(80,110,200,.09);margin-bottom:8px;font-size:14px}
+body.dark .it2{background:rgba(255,255,255,.1)}
+.it2 .m{flex:1;min-width:0}.it2 .m small{display:block;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm{padding:6px 12px;font-size:12px;border-radius:14px;margin:0 0 0 4px;cursor:pointer}
+select.t,input.t{margin-bottom:0}
+.pk{max-height:260px;overflow:auto;font-size:13px}
+.pk div{display:flex;justify-content:space-between;gap:10px;padding:4px 2px;border-bottom:1px solid rgba(80,100,160,.15)}
+.tag{font-size:11px;padding:2px 8px;border-radius:10px;background:rgba(60,190,130,.35);margin-left:6px}
+.tag.s{background:rgba(255,170,60,.45)}
+.big{font-size:20px;font-weight:600;letter-spacing:1px}
 </style></head><body>
 <div class="app"><div class="nv" id="nv"></div><div class="main card" id="c"></div></div>
 <script>
 var $=function(i){return document.getElementById(i)};
-var NAV=[['look','Оформление','palette'],['sound','Звук','volume'],['net','Сеть','wifi'],['drivers','Драйверы','drivers'],['updates','Обновления','update'],['profile','Профиль','user'],['about','О системе','info']];
-var tab=(location.search.match(/tab=(\w+)/)||[])[1]||'look';
+var NAV=[['look','Оформление','palette'],['sound','Звук','volume'],['displays','Экраны','display'],['net','Сеть','wifi'],['bluetooth','Bluetooth','bluetooth'],['keyboard','Клавиатура','keyboard'],['printers','Принтеры','printer'],['drivers','Драйверы','drivers'],['updates','Обновления','update'],['profile','Профиль','user'],['about','О системе','info']];
+var tab=(location.search.match(/tab=(\w+)/)||[])[1]||'look',TM=null;
+function stopT(){if(TM){clearInterval(TM);TM=null}}
+function every(fn,ms){stopT();TM=setInterval(fn,ms)}
 function nav(){$('nv').innerHTML=NAV.map(function(n){return '<button data-t="'+n[0]+'" class="'+(n[0]==tab?'on':'')+'">'+ICON(n[2],30)+n[1]+'</button>'}).join('')}
 function upd(fn){return api('GET','/api/profile').then(function(p){p=fn(p||{});return api('POST','/api/profile',p).then(function(){window.applyTheme(p);return p})})}
 function frame(src){$('c').innerHTML='<iframe src="'+src+'"></iframe>'}
+function chip(t,a,on){return '<span class="chip'+(on?' on':'')+'" '+a+'>'+t+'</span>'}
 var sec={
-look:function(){api('GET','/api/profile').then(function(p){p=p||{};var eff=p.wallpaper_local!=null?p.wallpaper_local:(p.wallpaper||0),tr=p.transparency==null?75:p.transparency,gl=p.gloss==null?1:p.gloss;
+look:function(){stopT();api('GET','/api/profile').then(function(p){p=p||{};var eff=p.wallpaper_local!=null?p.wallpaper_local:(p.wallpaper||0),tr=p.transparency==null?75:p.transparency,gl=p.gloss==null?1:p.gloss,lt=(p.theme||'light')=='light';
  var w=WALLS.map(function(n,i){return '<img data-w="'+i+'" class="'+(eff==i?'sel':'')+'" src="/wp/'+n+'.png">'}).join('');
  if(p.wallpaper_local=='custom'||p.has_custom)w+='<img data-w="custom" class="'+(eff=='custom'?'sel':'')+'" src="/wp/custom.png?t='+(p.wp_t||0)+'">';
- $('c').innerHTML='<h2>Оформление</h2><div class="sec" style="margin-top:0">Тема</div><span class="chip'+(p.theme!='light'?' on':'')+'" data-th="dark">Тёмная</span><span class="chip'+(p.theme=='light'?' on':'')+'" data-th="light">Светлая</span>'
+ $('c').innerHTML='<h2>Оформление</h2><div class="sec" style="margin-top:0">Тема</div>'+chip('Светлая','data-th="light"',lt)+chip('Тёмная','data-th="dark"',!lt)
  +'<div class="sec">Обои на этом компьютере</div><div class="wg">'+w+'</div><div style="margin-top:10px"><span class="chip" id="up">Свой файл…</span><span class="chip" id="pr">Использовать обои из профиля</span><input type="file" id="fi" accept="image/png,image/jpeg" style="display:none"></div>'
  +'<div class="sec">Прозрачность стекла</div><div class="rg"><small>матовое</small><input type="range" id="tr" min="0" max="100" value="'+tr+'"><small>прозрачное</small></div>'
- +'<div class="sec">Глянец</div><span class="chip'+(gl==0?' on':'')+'" data-gl="0">Нет</span><span class="chip'+(gl==1?' on':'')+'" data-gl="1">Мягкий</span><span class="chip'+(gl==2?' on':'')+'" data-gl="2">Сильный</span>'
+ +'<div class="sec">Глянец</div>'+chip('Нет','data-gl="0"',gl==0)+chip('Мягкий','data-gl="1"',gl==1)+chip('Сильный','data-gl="2"',gl==2)
  +'<p class="hint">Тема, прозрачность и глянец синхронизируются с профилем. Обои, выбранные здесь, остаются только на этом компьютере.</p>';
  $('tr').oninput=function(){var v=+this.value;upd(function(p){p.transparency=v;return p})};
  $('up').onclick=function(){$('fi').click()};
  $('fi').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){api('POST','/api/wallpaper',{data:r.result}).then(function(x){if(x.ok)sec.look();else alert(x.detail||'Не удалось')})};r.readAsDataURL(f)}})},
-sound:function(){$('c').innerHTML='<h2>Звук</h2><div class="rg"><span id="mi"></span><input type="range" id="vo" min="0" max="100"><span id="vp" style="width:40px"></span></div><div id="ms" class="hint"></div><div class="sec">Вывод звука</div><div id="sk"></div><span class="chip" id="ah"></span><div class="hint">При подключении телевизора по HDMI звук переключается на него автоматически. Если нужно иначе, выбери устройство вручную.</div><div class="sec">Системные звуки</div><span class="chip" id="snd"></span><span class="chip" data-test="startup">Проверить: запуск</span><span class="chip" data-test="notify">Проверить: уведомление</span>';
+sound:function(){stopT();$('c').innerHTML='<h2>Звук</h2><div class="rg"><span id="mi"></span><input type="range" id="vo" min="0" max="100"><span id="vp" style="width:40px"></span></div><div id="ms" class="hint"></div><div class="sec">Вывод звука</div><div id="sk"></div><span class="chip" id="ah"></span><div class="hint">При подключении телевизора по HDMI звук переключается на него автоматически. Если нужно иначе, выбери устройство вручную.</div><div class="sec">Системные звуки</div><span class="chip" id="snd"></span><div style="margin-top:6px">'+['startup:запуск','shutdown:выключение','click:клик','notify:уведомление','error:ошибка','volume:громкость'].map(function(x){x=x.split(':');return '<span class="chip" data-test="'+x[0]+'">▶ '+x[1]+'</span>'}).join('')+'</div><p class="hint">Звуки берутся из папки <b>sound</b>: в проекте это sound/ (startup, shutdown, click, notify, error, volume; wav, ogg, mp3, flac), на установленной системе это ~/.config/amici/sound/. Нет файла — нет звука.</p>';
  function ld(){api('GET','/api/volume').then(function(v){if(v.ok){$('vo').value=v.volume;$('vp').textContent=v.volume+'%';$('mi').innerHTML='<button class="chip" id="mu" style="margin:0">'+(v.muted?'Включить звук':'Выключить звук')+'</button>';$('mu').onclick=function(){api('POST','/api/volume',{mute:true}).then(ld)}}else $('ms').textContent=v.detail||'Звуковая система недоступна'});
   api('GET','/api/profile').then(function(p){$('snd').textContent='Системные звуки: '+(p.sounds===false?'выкл':'вкл');$('snd').className='chip'+(p.sounds===false?'':' on');$('ah').textContent='Автопереключение на HDMI: '+(p.auto_hdmi===false?'выкл':'вкл');$('ah').className='chip'+(p.auto_hdmi===false?'':' on')});
   api('GET','/api/sinks').then(function(r){$('sk').innerHTML=(r.sinks||[]).map(function(k){return '<span class="chip'+(k.default?' on':'')+'" data-sink="'+esc(k.name)+'">'+esc(k.desc)+(k.hdmi?' (HDMI)':'')+'</span>'}).join('')||'<div class="hint">Устройства вывода не найдены</div>'})}
@@ -43,20 +57,80 @@ sound:function(){$('c').innerHTML='<h2>Звук</h2><div class="rg"><span id="mi
  $('snd').onclick=function(){upd(function(p){p.sounds=p.sounds===false;return p}).then(ld)};
  $('ah').onclick=function(){upd(function(p){p.auto_hdmi=p.auto_hdmi===false;return p}).then(ld)};
  $('sk').onclick=function(e){var k=e.target.closest('[data-sink]');if(k)api('POST','/api/sink',{name:k.dataset.sink}).then(ld)}},
-net:function(){frame('/ui/network.html?embed=1')},drivers:function(){frame('/ui/drivers.html?embed=1')},updates:function(){frame('/ui/updates.html?embed=1')},
-profile:function(){$('c').innerHTML='<h2>Профиль</h2><div id="pi">Загрузка…</div>';api('GET','/api/me').then(function(m){
+displays:function(){var MODES=[['mirror','Дублировать','на втором экране то же самое'],['extend-right','Расширить вправо','второй экран продолжает рабочий стол справа'],['extend-left','Расширить влево','второй экран слева'],['external','Только внешний','встроенный экран выключается'],['internal','Только встроенный','внешний выключается']];
+ function ld(){api('GET','/api/displays').then(function(d){var h='<h2>Экраны</h2>';
+  if(!d.external)h+='<div class="it2">Второй экран не подключён. Подключи телевизор или монитор по HDMI.</div>';
+  else h+='<div class="sec" style="margin-top:0">Режим</div>'+MODES.map(function(m){return '<div class="it2" style="cursor:pointer" data-dm="'+m[0]+'"><div class="m"><b style="font-weight:500">'+m[1]+'</b><small>'+m[2]+'</small></div>'+(d.mode==m[0]?'<span class="ok">выбрано</span>':'')+'</div>'}).join('')+chip('Применять режим автоматически при подключении','id="au"',d.auto);
+  h+='<div class="sec">Разрешение</div>'+d.outputs.map(function(o){return '<div class="it2"><div class="m"><b style="font-weight:500">'+esc(o.name)+(o.internal?' (встроенный)':'')+'</b><small>сейчас: '+esc(o.current||'—')+'</small></div><select class="t" style="width:150px" data-res="'+esc(o.name)+'">'+o.modes.map(function(m){return '<option'+(m==o.current?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div>'}).join('')+'<div id="dmsg" class="hint"></div>';
+  $('c').innerHTML=h;if($('au'))$('au').onclick=function(){api('POST','/api/displays/auto',{on:!d.auto}).then(ld)}})}
+ stopT();ld();window.dmCh=function(m){api('POST','/api/displays/mode',{mode:m}).then(function(r){setTimeout(ld,1500);if(!r.ok&&$('dmsg'))$('dmsg').textContent=r.detail||''})}},
+net:function(){stopT();frame('/ui/network.html?embed=1')},drivers:function(){stopT();frame('/ui/drivers.html?embed=1')},
+bluetooth:function(){var jobT=0;
+ function ld(){api('GET','/api/bt').then(function(b){if(tab!='bluetooth')return;var h='<h2>Bluetooth</h2>';
+  if(!b.available){$('c').innerHTML=h+'<div class="it2">Bluetooth-адаптер не найден.</div>';return}
+  h+=chip(b.powered?'Включён':'Выключен','id="bp"',b.powered);
+  if(b.powered){h+=chip(b.scanning?'Ищу устройства…':'Искать устройства','id="bs"',b.scanning)+'<div id="bj" class="hint" style="margin:6px 0"></div>';
+   var con=b.devices.filter(function(d){return d.paired}),av=b.devices.filter(function(d){return !d.paired});
+   function row(d){return '<div class="it2"><div class="m"><b style="font-weight:500">'+esc(d.name)+'</b><small>'+(d.connected?'подключено':(d.paired?'сопряжено':'доступно'))+(d.icon?' · '+esc(d.icon.replace('input-','').replace('audio-','')):'')+'</small></div>'+(d.paired?(d.connected?'<button class="btn sm" data-ba="disconnect" data-m="'+d.mac+'">Отключить</button>':'<button class="btn sm" data-ba="connect" data-m="'+d.mac+'">Подключить</button>')+'<button class="btn sm" data-ba="remove" data-m="'+d.mac+'">Забыть</button>':'<button class="btn sm pri" data-ba="pair" data-m="'+d.mac+'">Соединить</button>')+'</div>'}
+   h+='<div class="sec">Мои устройства</div>'+(con.map(row).join('')||'<div class="hint">Пока нет сопряжённых устройств</div>')+'<div class="sec">Доступные устройства</div>'+(av.map(row).join('')||'<div class="hint">Нажми «Искать устройства» и включи на устройстве режим сопряжения</div>')}
+  $('c').innerHTML=h;if($('bp'))$('bp').onclick=function(){api('POST','/api/bt/power',{on:!b.powered}).then(ld)};if($('bs'))$('bs').onclick=function(){api('POST','/api/bt/scan').then(ld)}})}
+ ld();every(function(){if(!document.activeElement||document.activeElement.tagName!='INPUT')ld()},3000);
+ window.btJob=function(){if(jobT)return;jobT=setInterval(function(){api('GET','/api/bt/job').then(function(j){var e=$('bj');if(e)e.innerHTML=(j.passkey?'<span class="big">'+esc(j.passkey)+'</span> ':'')+esc(j.msg||'');if(j.state!='running'){clearInterval(jobT);jobT=0;ld()}})},1000)}},
+keyboard:function(){stopT();api('GET','/api/kbd').then(function(k){var h='<h2>Клавиатура</h2><div class="sec" style="margin-top:0">Раскладки (до 4)</div>';
+ h+=k.layouts.map(function(c,i){var n=(k.all.filter(function(a){return a.code==c})[0]||{}).name||c;return '<div class="it2"><div class="m"><b style="font-weight:500">'+esc(n)+'</b><small>'+esc(c)+(i==0?' · основная':'')+'</small></div>'+(k.layouts.length>1?'<button class="btn sm" data-kr="'+c+'">Убрать</button>':'')+'</div>'}).join('');
+ h+='<div class="rg"><select class="t" id="ks">'+k.all.filter(function(a){return k.layouts.indexOf(a.code)<0}).map(function(a){return '<option value="'+a.code+'">'+esc(a.name)+'</option>'}).join('')+'</select><button class="btn pri" id="ka">Добавить язык</button></div>';
+ h+='<div class="sec">Переключение раскладки</div>'+k.toggles.map(function(t){return chip(esc(t.name),'data-kt="'+t.id+'"',t.id==k.toggle)}).join('')+'<div class="hint">Текущая раскладка показана в верхней панели, по клику на неё она тоже переключается.</div>';
+ h+='<div class="sec">Проверка</div><input class="t" placeholder="Напиши что-нибудь, чтобы проверить раскладки">';
+ $('c').innerHTML=h;
+ function save(l,t){api('POST','/api/kbd',{layouts:l,toggle:t}).then(function(){sec.keyboard()})}
+ $('ka').onclick=function(){if(k.layouts.length>=4)return;save(k.layouts.concat([$('ks').value]),k.toggle)};
+ window.kbSave=save;window.kbK=k})},
+printers:function(){var disc=[];
+ function ld(){api('GET','/api/printers').then(function(r){if(tab!='printers'||(document.activeElement&&document.activeElement.tagName=='INPUT'))return;var h='<h2>Принтеры</h2>';
+  if(!r.available){$('c').innerHTML=h+'<div class="it2">'+esc(r.detail||'Служба печати недоступна')+'</div>';return}
+  h+=(r.printers.map(function(p){return '<div class="it2"><div class="m"><b style="font-weight:500">'+esc(p.name)+'</b>'+(p.default?'<span class="tag">по умолчанию</span>':'')+'<small>'+esc(p.state)+(p.jobs?' · в очереди: '+p.jobs:'')+' · '+esc(p.uri)+'</small></div><button class="btn sm" data-pa="options" data-n="'+esc(p.name)+'">Настроить</button><button class="btn sm" data-pa="test" data-n="'+esc(p.name)+'">Тест</button></div><div id="po_'+esc(p.name)+'"></div><div style="margin:-2px 0 10px 4px">'+(p.default?'':'<span class="chip" data-pa="default" data-n="'+esc(p.name)+'">По умолчанию</span>')+'<span class="chip" data-pa="'+(p.enabled?'disable':'enable')+'" data-n="'+esc(p.name)+'">'+(p.enabled?'Отключить':'Включить')+'</span>'+(p.jobs?'<span class="chip" data-pa="cancel" data-n="'+esc(p.name)+'">Очистить очередь</span>':'')+'<span class="chip" data-pa="remove" data-n="'+esc(p.name)+'">Удалить</span></div>'}).join('')||'<div class="it2">Принтеры не добавлены</div>');
+  h+='<div class="sec">Добавить принтер</div><span class="chip on" id="pd">Найти принтеры</span><div id="pf">'+disc.map(function(f,i){return '<div class="it2"><div class="m"><b style="font-weight:500">'+esc(f.label)+'</b><small>'+esc(f.uri)+'</small></div><button class="btn sm pri" data-pa="add" data-i="'+i+'">Добавить</button></div>'}).join('')+'</div>'
+  +'<div class="sec">Вручную (адрес принтера)</div><div class="rg"><input class="t" id="pu" placeholder="ipp://192.168.1.50/ipp/print"><button class="btn pri" id="pm">Добавить</button></div><div class="rg"><input class="t" id="pq" placeholder="Старый принтер? Введи модель, например LaserJet 1018"><button class="btn" id="pqb">Найти драйвер</button></div><div id="pmods" class="pk"></div><div id="pmsg" class="hint">Современные принтеры подключаются без драйвера (по умолчанию). Для старых найди драйвер по модели, выбери его и нажми «Добавить».</div>';
+  $('c').innerHTML=h;$('pd').onclick=function(){this.textContent='Ищу…';api('GET','/api/printers/discover').then(function(x){disc=x.found||[];ld();if(!disc.length&&$('pmsg'))$('pmsg').textContent='Принтеры не найдены. Проверь, что принтер включён и подключён к той же сети или по USB.'})};
+  $('pm').onclick=function(){var u=$('pu').value.trim();if(!u)return;addP(u,u.replace(/[^A-Za-z0-9]+/g,'_').slice(0,30)||'Printer',window.prModel)};
+  $('pqb').onclick=function(){var q=$('pq').value.trim();if(q.length<2)return;$('pmods').textContent='Ищу…';api('GET','/api/printers/models?q='+encodeURIComponent(q)).then(function(x){$('pmods').innerHTML=(x.models||[]).map(function(m){return '<div style="cursor:pointer" data-pmod="'+esc(m.id)+'"><span>'+esc(m.name)+'</span></div>'}).join('')||'<div>Ничего не найдено</div>'})};
+  $('pmods').onclick=function(e){var m=e.target.closest('[data-pmod]');if(m){window.prModel=m.dataset.pmod;$('pmsg').textContent='Выбран драйвер: '+m.textContent+'. Теперь укажи адрес принтера и нажми «Добавить».'}}})}
+ function addP(uri,name,model){var m=$('pmsg');if(m)m.textContent='Добавляю…';api('POST','/api/printers/action',{action:'add',name:name,uri:uri,model:model||''}).then(function(r){if(r.ok)ld();else if(m)m.textContent='Не удалось добавить: '+(r.detail||'ошибка')+'. Для старого принтера найди драйвер по модели ниже.'})}
+ window.prAdd=addP;window.prDisc=function(){return disc};window.prLd=ld;ld();every(ld,5000)},
+updates:function(){stopT();var jt=0;
+ function show(d){var pk=d.packages||[];var h='<h2>Обновления</h2><p class="s">Amici '+esc(d.version||'?')+'. Обновляются система Amici и все пакеты Linux (ядро, драйверы, программы, безопасность).</p>';
+  if(d.error)h+='<div class="it2">'+esc(d.error)+'</div>';
+  h+='<div class="it2"><div class="m"><b style="font-weight:500">'+(pk.length?'Доступно обновлений: '+pk.length:'Установлена последняя версия')+'</b><small>'+(pk.filter(function(p){return p.amici}).length?'Amici: '+pk.filter(function(p){return p.amici}).length+' · ':'')+(pk.filter(function(p){return p.security}).length?'безопасность: '+pk.filter(function(p){return p.security}).length+' · ':'')+(pk.filter(function(p){return p.kernel}).length?'есть новое ядро (нужна перезагрузка)':'')+'</small></div><span class="'+(pk.length?'warn':'ok')+'">'+(pk.length?'есть':'актуально')+'</span></div>'
+  +'<div style="margin:12px 0"><button class="btn" id="uc">Проверить</button> <button class="btn pri" id="ui" '+(pk.length?'':'style="display:none"')+'>Установить всё</button></div><pre id="ul"></pre>';
+  if(pk.length)h+='<div class="sec">Что будет обновлено</div><div class="pk">'+pk.map(function(p){return '<div><span>'+esc(p.name)+(p.amici?'<span class="tag">Amici</span>':'')+(p.security?'<span class="tag s">безопасность</span>':'')+(p.kernel?'<span class="tag s">ядро</span>':'')+'</span><small>'+esc(p.old||'новый')+' → '+esc(p.new)+'</small></div>'}).join('')+'</div>';
+  h+='<p class="hint">Перед установкой делается снимок системы (если диск на Btrfs). Подписи пакетов проверяются автоматически.</p>';
+  $('c').innerHTML=h;$('uc').onclick=function(){check(1)};$('ui').onclick=install}
+ function check(f){$('c').innerHTML='<h2>Обновления</h2><p class="s">Проверяю обновления… это может занять около минуты</p>';api('GET','/api/updates'+(f?'?force=1':'')).then(show)}
+ function install(){var b=$('ui');b.disabled=true;b.textContent='Устанавливаю…';api('POST','/api/updates/install');jt=setInterval(function(){api('GET','/api/updates/job').then(function(j){var l=$('ul');if(l)l.textContent=j.log||'';if(j.state!='running'){clearInterval(jt);if(tab=='updates'){b.textContent=j.state=='done'?'Готово':'Ошибка';setTimeout(function(){check(1)},2500)}}})},1500)}
+ check(0)},
+profile:function(){stopT();$('c').innerHTML='<h2>Профиль</h2><div id="pi">Загрузка…</div>';api('GET','/api/me').then(function(m){
  if(m.username){$('pi').innerHTML='<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">'+avatar(m.avatar_url,m.username,64)+'<div><div style="font-size:18px">'+esc(m.username)+'</div><small>Профиль Amici подключён</small></div></div><span class="chip" data-s="pull">Загрузить настройки с сервера</span><span class="chip" data-s="push">Отправить настройки на сервер</span><span class="chip" data-s="out">Выйти из профиля</span><div id="sm" class="hint"></div>'}
  else{$('pi').innerHTML='<p>Вы не вошли в профиль. Система работает локально.</p><span class="chip on" data-s="in">Войти в профиль</span>'}})},
-about:function(){$('c').innerHTML='<h2>О системе</h2><div id="ab"></div>';api('GET','/api/about').then(function(a){$('ab').innerHTML=[['Система','Amici '+a.version],['Ядро',a.kernel],['Имя компьютера',a.host],['Устройство',a.model],['Память',a.memory]].map(function(r){return '<div class="kv"><span>'+r[0]+'</span><span>'+esc(r[1])+'</span></div>'}).join('')})}};
+about:function(){stopT();$('c').innerHTML='<h2>О системе</h2><div id="ab"></div>';api('GET','/api/about').then(function(a){$('ab').innerHTML=[['Система','Amici '+a.version],['Ядро',a.kernel],['Имя компьютера',a.host],['Устройство',a.model],['Память',a.memory]].map(function(r){return '<div class="kv"><span>'+r[0]+'</span><span>'+esc(r[1])+'</span></div>'}).join('')})}};
+document.addEventListener('change',function(e){var r=e.target.closest('[data-res]');if(r)api('POST','/api/displays/resolution',{name:r.dataset.res,mode:r.value}).then(function(x){var m=$('dmsg');if(m)m.textContent=x.ok?'Разрешение изменено':(x.detail||'Не удалось')})});
 document.addEventListener('click',function(e){var t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;nav();sec[tab]();return}
  var w=e.target.closest('[data-w]');if(w){var v=w.dataset.w=='custom'?'custom':+w.dataset.w;upd(function(p){p.wallpaper_local=v;return p}).then(sec.look);return}
  if(e.target.closest('#pr')){upd(function(p){p.wallpaper_local=null;return p}).then(sec.look);return}
  var th=e.target.closest('[data-th]');if(th){upd(function(p){p.theme=th.dataset.th;return p}).then(sec.look);return}
  var g=e.target.closest('[data-gl]');if(g){upd(function(p){p.gloss=+g.dataset.gl;return p}).then(sec.look);return}
  var ts=e.target.closest('[data-test]');if(ts){api('POST','/api/sound',{name:ts.dataset.test});return}
+ var dm=e.target.closest('[data-dm]');if(dm){window.dmCh(dm.dataset.dm);return}
+ var ba=e.target.closest('[data-ba]');if(ba){var a=ba.dataset.ba;api('POST','/api/bt/action',{action:a,mac:ba.dataset.m}).then(function(){if(a=='pair'){var e2=$('bj');if(e2)e2.textContent='Соединяюсь…';window.btJob()}else sec.bluetooth()});return}
+ var kr=e.target.closest('[data-kr]');if(kr){window.kbSave(window.kbK.layouts.filter(function(c){return c!=kr.dataset.kr}),window.kbK.toggle);return}
+ var kt=e.target.closest('[data-kt]');if(kt){window.kbSave(window.kbK.layouts,kt.dataset.kt);return}
+ var pa=e.target.closest('[data-pa]');if(pa){var act=pa.dataset.pa,n=pa.dataset.n;
+  if(act=='add'){var f=window.prDisc()[+pa.dataset.i];window.prAdd(f.uri,f.label.replace(/[^A-Za-z0-9]+/g,'_').slice(0,40)||'Printer');return}
+  if(act=='options'){var box=document.getElementById('po_'+n);if(box.innerHTML){box.innerHTML='';return}api('GET','/api/printers/options?name='+encodeURIComponent(n)).then(function(r){box.innerHTML=(r.options||[]).map(function(o){return '<div class="rg"><span style="width:200px;font-size:13px">'+esc(o.label)+'</span><select class="t" data-po="'+esc(n)+'" data-k="'+esc(o.key)+'">'+o.choices.map(function(c){return '<option'+(c==o.current?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></div>'}).join('')||'<div class="hint">У этого принтера нет настроек</div>'});return}
+  api('POST','/api/printers/action',{action:act,name:n}).then(function(r){if(!r.ok)alert(r.detail||'Не удалось');window.prLd()});return}
  var s=e.target.closest('[data-s]');if(s){var a=s.dataset.s;
   if(a=='in')api('POST','/api/launch',{app:'login'});
   else if(a=='out')api('POST','/api/logout').then(sec.profile);
   else api('POST','/api/sync',{direction:a}).then(function(r){$('sm').textContent=r.ok?'Готово':(r.detail||'Не удалось (нужна добавка на сервере)')})}});
+document.addEventListener('change',function(e){var po=e.target.closest('[data-po]');if(po)api('POST','/api/printers/action',{action:'option',name:po.dataset.po,key:po.dataset.k,value:po.value}).then(function(r){if(!r.ok)alert(r.detail||'Не удалось применить')})});
 nav();sec[tab]();
 </script><script src="/ui/social.js"></script></body></html>

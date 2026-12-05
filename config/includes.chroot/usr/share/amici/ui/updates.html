@@ -1,14 +1,1 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Обновления Amici</title><link rel="stylesheet" href="/ui/common.css"><script src="/ui/theme.js"></script><script src="/ui/icons.js"></script></head>
-<body><div class="bg"><i></i><i></i><i></i></div>
-<div class="wrap"><div class="card"><h1>Обновления Amici</h1><p class="s" id="v">Проверяю…</p>
-<div id="b"></div><div style="margin-top:16px"><button class="btn" id="ck">Проверить</button> <button class="btn pri" id="in" style="display:none">Скачать и установить</button></div><pre id="lg"></pre></div></div>
-<script>
-function api(m,p){return fetch(p,{method:m,headers:{'X-Amici-Local':'1'}}).then(function(r){return r.json()})}
-function check(){document.getElementById('v').textContent='Проверяю…';api('GET','/api/updates').then(function(d){var n=+d.updates||0;
-document.getElementById('v').textContent='Amici '+(d.version||'?');
-document.getElementById('b').innerHTML='<div class="row"><span>'+(n?'Доступно обновлений: '+n:'Установлена последняя версия')+'</span><span class="'+(n?'warn':'ok')+'">'+(n?'есть':'актуально')+'</span></div><div class="row"><small>Перед установкой делается снимок системы (если диск на Btrfs). Подписи пакетов проверяются автоматически.</small></div>';
-document.getElementById('in').style.display=n?'inline-block':'none'})}
-document.getElementById('ck').onclick=check;
-document.getElementById('in').onclick=function(){var b=this;b.disabled=true;b.textContent='Устанавливаю…';api('POST','/api/updates/install').then(function(r){document.getElementById('lg').textContent=r.log||'';b.textContent=r.ok?'Готово':'Ошибка';check()})};
-check();
-</script></body></html>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Обновления Amici</title><script>location.replace('/ui/settings.html?tab=updates')</script></head><body></body></html>

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" -eq 0 ] || { echo "Запусти от root: sudo ./build.sh"; exit 1; }
-VER="${AMICI_VERSION:-0.6.1}"
+VER="${AMICI_VERSION:-0.7.0}"
 apt-get update
 apt-get install -y live-build debootstrap xorriso squashfs-tools mtools dosfstools \
   grub-efi-ia32-bin grub-efi-amd64-bin grub-pc-bin
@@ -12,6 +12,10 @@ find auto config tools server -type f ! -name '*.png' -exec sed -i 's/\r$//' {} 
 chmod +x config/hooks/live/*.hook.chroot auto/config tools/*.sh config/includes.chroot/usr/local/sbin/* config/includes.chroot/usr/local/bin/* config/includes.chroot/usr/local/lib/amici/*.py
 chmod 0440 config/includes.chroot/etc/sudoers.d/amici
 echo "$VER" > config/includes.chroot/etc/amici-release
+# свои звуки: всё из папки sound/ попадает в /usr/share/amici/sound/ (после правки CRLF, чтобы не испортить аудио)
+mkdir -p config/includes.chroot/usr/share/amici/sound
+cp -r sound/. config/includes.chroot/usr/share/amici/sound/ 2>/dev/null || true
+rm -f config/includes.chroot/usr/share/amici/sound/.gitkeep
 # включаем службу поиска драйверов (ссылку создаём тут, в Windows ссылки теряются)
 W=config/includes.chroot/etc/systemd/system/multi-user.target.wants
 mkdir -p "$W" && ln -sf /etc/systemd/system/amici-hw.service "$W/amici-hw.service"

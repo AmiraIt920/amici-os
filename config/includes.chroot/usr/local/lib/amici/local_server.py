@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Локальный сервер Amici (только 127.0.0.1): отдаёт окна интерфейса и связывает их с системой и с сервером Amici."""
-import base64, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
-from urllib.parse import parse_qs, urlparse
+import base64, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
+from urllib.parse import parse_qs, urlparse, quote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/amici")
+try:
+    import kbd
+except Exception:  # без модуля раскладки остальное продолжает работать
+    kbd = None
 
 PORT = 8765
 UI = Path("/usr/share/amici/ui")
@@ -11,23 +17,31 @@ CFG = Path.home() / ".config" / "amici"
 PROFILE, TOKEN = CFG / "profile.json", CFG / "token"
 HW = Path("/var/lib/amici/hw-status.json")
 STICKERS = CFG / "stickers.json"
-WALLS = {"aurora", "sunset", "ocean", "amber", "forest", "midnight", "dawn", "graphite"}
+WALLS = {"cloud", "sky", "peach", "lilac", "mint", "dusk", "pearl", "night"}
 CUSTOM_WP = CFG / "wallpaper.img"
 QUICK = {"open": False, "t": 0.0}
+MENU = {"open": False, "t": 0.0}
 JOBS = {}
 STORE_JSON = Path("/usr/share/amici/store.json")
 PAGES = {"user.html": "Профиль", "chat.html": "Чаты Amici"}
 OPEN = "/usr/local/bin/amici-open"
-MENU = {"open": False, "t": 0.0}
+SOUND_NAMES = ("startup", "shutdown", "click", "notify", "error", "volume")
+MAX_BODY = 160 * 1024 * 1024
 WEB_PATHS = {"/", "/user/friends/", "/user/groups/", "/memories/", "/travel/", "/rides/", "/vita/",
              "/classifieds/", "/finance/", "/quest/", "/radio/", "/minigames/", "/dating/", "/gallery/",
              "/karaoke/", "/polls/", "/user/profile/", "/user/about/", "/user/settings/"}
+CT = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml",
+      ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".woff2": "font/woff2"}
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|[\x01\x02]")
+
 
 def cmdline():
     try:
         return open("/proc/cmdline").read()
     except OSError:
         return ""
+
+
 APPS = {
     "files": ["thunar"],
     "browser": ["firefox-esr"],
@@ -35,28 +49,49 @@ APPS = {
     "wifi": [OPEN, "network.html", "Wi-Fi", "560", "620"],
     "drivers": [OPEN, "settings.html?tab=drivers", "Настройки Amici", "900", "620"],
     "updates": [OPEN, "settings.html?tab=updates", "Настройки Amici", "900", "620"],
+    "bluetooth": [OPEN, "settings.html?tab=bluetooth", "Настройки Amici", "900", "620"],
+    "printers": [OPEN, "settings.html?tab=printers", "Настройки Amici", "900", "620"],
+    "keyboard": [OPEN, "settings.html?tab=keyboard", "Настройки Amici", "900", "620"],
+    "displays": [OPEN, "settings.html?tab=displays", "Настройки Amici", "900", "620"],
     "chat": [OPEN, "chat.html", "Чаты Amici", "900", "600"],
+    "feed": [OPEN, "feed.html", "Лента Amici", "620", "760"],
+    "music": [OPEN, "music.html", "Мои коллекции", "980", "640"],
     "store": [OPEN, "store.html", "Магазин Amici", "920", "640"],
     "login": [OPEN, "login.html", "Профиль Amici", "560", "440"],
     "settings": [OPEN, "settings.html", "Настройки Amici", "900", "620"],
     "install": ["sh", "-c", "command -v calamares_polkit >/dev/null 2>&1 && exec calamares_polkit || exec sudo -E calamares"],
 }
 
+
+# ───────────────────────── сервер Amici ─────────────────────────
 def api_base():
     try:
         return open("/etc/amici/api_url").read().strip().rstrip("/")
     except OSError:
         return "https://amici.pythonanywhere.com/api/v1"
 
-def remote(method, path, data=None, auth=True):
-    h = {"Content-Type": "application/json", "User-Agent": "AmiciOS/0.2.1 (Linux)"}
+
+def site_host():
+    return urlparse(api_base()).hostname or ""
+
+
+def _headers(json_body=True, auth=True):
+    h = {"User-Agent": "AmiciOS/0.7 (Linux)"}
+    if json_body:
+        h["Content-Type"] = "application/json"
     if auth and TOKEN.exists():
         h["Authorization"] = "Token " + TOKEN.read_text().strip()
-    body = json.dumps(data).encode() if data is not None else None
-    req = urllib.request.Request(api_base() + path, data=body, method=method, headers=h)
+    return h
+
+
+def _do(req, timeout):
     try:
-        with urllib.request.urlopen(req, timeout=12) as r:
-            return r.status, json.loads(r.read() or b"{}")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            try:
+                return r.status, json.loads(raw or b"{}")
+            except ValueError:
+                return r.status, {}
     except urllib.error.HTTPError as e:
         try:
             return e.code, json.loads(e.read() or b"{}")
@@ -65,14 +100,87 @@ def remote(method, path, data=None, auth=True):
     except Exception as e:
         return 0, {"detail": "нет связи с сервером: %s" % e}
 
+
+def remote(method, path, data=None, auth=True, timeout=12):
+    body = json.dumps(data).encode() if data is not None else None
+    req = urllib.request.Request(api_base() + path, data=body, method=method, headers=_headers(True, auth))
+    return _do(req, timeout)
+
+
+def remote_multipart(path, fields, files, timeout=300):
+    """fields: [(имя, строка)], files: [(поле, имя файла, mime, байты)]"""
+    b = "----amici" + uuid.uuid4().hex
+    parts = []
+    for k, v in fields:
+        parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n" % (b, k)).encode() + str(v).encode() + b"\r\n")
+    for k, fn, mime, raw in files:
+        parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"; filename=\"%s\"\r\nContent-Type: %s\r\n\r\n" % (b, k, fn, mime)).encode() + raw + b"\r\n")
+    parts.append(("--%s--\r\n" % b).encode())
+    h = _headers(False)
+    h["Content-Type"] = "multipart/form-data; boundary=" + b
+    req = urllib.request.Request(api_base() + path, data=b"".join(parts), method="POST", headers=h)
+    return _do(req, timeout)
+
+
+def remote_all(path, max_pages=8):
+    """Собирает все страницы списка DRF (count/next/results)."""
+    out, page = [], 1
+    while page <= max_pages:
+        c, d = remote("GET", path + ("&" if "?" in path else "?") + "page=%d" % page, timeout=20)
+        if c != 200:
+            return c, d
+        if isinstance(d, list):
+            return 200, d
+        out += d.get("results", [])
+        if not d.get("next"):
+            break
+        page += 1
+    return 200, out
+
+
+def data_url(raw):
+    m = re.match(r"data:([\w/+.-]+);base64,(.*)$", raw or "", re.S)
+    if not m:
+        return None, None
+    try:
+        return m.group(1), base64.b64decode(m.group(2))
+    except Exception:
+        return None, None
+
+
 def apply_profile():
     try:
         subprocess.Popen(["/usr/local/bin/amici-apply-profile"])
     except OSError:
         pass
 
+
+def profile_get():
+    try:
+        return json.loads(PROFILE.read_text())
+    except Exception:
+        return {}
+
+
+def profile_flag(name, default=True):
+    return profile_get().get(name, default) is not False
+
+
+# ───────────────────────── система ─────────────────────────
+def sh(cmd, t=1200):
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=t)
+    return r.returncode, (r.stdout + r.stderr)
+
+
+def run(cmd, t=8, inp=None):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, input=inp)
+        return r.returncode, r.stdout + r.stderr
+    except Exception as e:
+        return 1, str(e)
+
+
 def wifi_list():
-    import re
     code, out = sh(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list"])
     nets, cur = {}, ""
     for line in out.splitlines():
@@ -87,16 +195,6 @@ def wifi_list():
             nets[ssid] = item
     return {"current": cur, "networks": sorted(nets.values(), key=lambda x: -x["signal"])}
 
-def sh(cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1200)
-    return r.returncode, (r.stdout + r.stderr)
-
-def run(cmd, t=8):
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t)
-        return r.returncode, r.stdout + r.stderr
-    except Exception as e:
-        return 1, str(e)
 
 def get_volume():
     c, o = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
@@ -107,6 +205,7 @@ def get_volume():
     if c == 0 and m:
         return {"ok": True, "volume": int(m.group(1)), "muted": "[off]" in o}
     return {"ok": False, "detail": "звуковая система недоступна"}
+
 
 def set_volume(v=None, mute=False):
     if mute:
@@ -120,12 +219,14 @@ def set_volume(v=None, mute=False):
             run(["amixer", "sset", "Master", "%d%%" % v])
     return get_volume()
 
+
 def get_brightness():
     c, o = run(["brightnessctl", "-m"])
     parts = o.strip().split(",")
     if c == 0 and len(parts) >= 4 and parts[3].endswith("%"):
         return {"ok": True, "brightness": int(parts[3].rstrip("%"))}
     return {"ok": False, "detail": "регулировка яркости недоступна"}
+
 
 def get_battery():
     base = "/sys/class/power_supply"
@@ -135,19 +236,26 @@ def get_battery():
                 cap = int(open("%s/%s/capacity" % (base, n)).read())
                 st = open("%s/%s/status" % (base, n)).read().strip()
                 return {"ok": True, "capacity": cap, "status": st}
-    except OSError:
+    except (OSError, ValueError):
         pass
     return {"ok": False}
 
+
 def get_net():
-    c, o = run(["nmcli", "-t", "-f", "ACTIVE,SSID", "dev", "wifi"])
+    c, o = run(["nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL", "dev", "wifi", "list", "--rescan", "no"])
     for line in o.splitlines():
         if line.startswith("yes:"):
-            return {"type": "wifi", "name": line[4:]}
+            p = re.split(r"(?<!\\):", line)
+            try:
+                sig = int(p[2])
+            except (IndexError, ValueError):
+                sig = 0
+            return {"type": "wifi", "name": (p[1] if len(p) > 1 else "").replace("\\:", ":"), "signal": sig}
     c, o = run(["nmcli", "-t", "-f", "TYPE,STATE", "dev"])
     if "ethernet:connected" in o:
-        return {"type": "ethernet", "name": "Ethernet"}
-    return {"type": "", "name": ""}
+        return {"type": "ethernet", "name": "Ethernet", "signal": 100}
+    return {"type": "", "name": "", "signal": 0}
+
 
 def about():
     def rd(f):
@@ -163,6 +271,7 @@ def about():
     return {"version": rd("/etc/amici-release"), "kernel": platform.release(), "host": platform.node(),
             "model": rd("/sys/class/dmi/id/sys_vendor") + " " + rd("/sys/class/dmi/id/product_name"), "memory": mem}
 
+
 def store_items():
     try:
         data = json.loads(STORE_JSON.read_text())
@@ -174,10 +283,12 @@ def store_items():
         out.append(dict(it, installed=installed, job=JOBS.get(it["id"])))
     return out
 
+
 def store_job(item_id, action):
     JOBS[item_id] = {"state": "running", "log": ""}
     code, out = sh(["sudo", "-n", "/usr/local/sbin/amici-pkg", action, item_id])
     JOBS[item_id] = {"state": "done" if code == 0 else "error", "log": out[-400:]}
+
 
 def popup(state, action):
     now = time.time()
@@ -189,12 +300,23 @@ def popup(state, action):
         other["open"] = False
     return {"open": state["open"]}
 
+
+def play_sound(name):
+    if name in SOUND_NAMES and profile_flag("sounds"):
+        try:
+            subprocess.Popen(["/usr/local/bin/amici-sound", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+
+
+# ───────────────────────── звук: устройства вывода ─────────────────────────
 def pactl_json(*args):
     c, o = run(["pactl", "-f", "json"] + list(args))
     try:
         return json.loads(o) if c == 0 else []
     except ValueError:
         return []
+
 
 def sinks():
     default = run(["pactl", "get-default-sink"])[1].strip()
@@ -207,6 +329,7 @@ def sinks():
                     "available": avail, "default": s.get("name") == default})
     return out
 
+
 def set_sink(name):
     if name not in [x["name"] for x in sinks()]:
         return False
@@ -216,6 +339,7 @@ def set_sink(name):
         if sid.isdigit():
             run(["pactl", "move-sink-input", sid, name])
     return True
+
 
 def ensure_hdmi_profiles():
     for card in pactl_json("list", "cards"):
@@ -229,15 +353,14 @@ def ensure_hdmi_profiles():
                 run(["pactl", "set-card-profile", card.get("name"), n])
                 break
 
+
 AUDIO = {"hdmi": ""}
 
+
 def audio_step():
-    """Один шаг слежения: при подключении HDMI звук идёт на него, при отключении возвращается."""
-    try:
-        if json.loads(PROFILE.read_text()).get("auto_hdmi", True) is False:
-            return
-    except Exception:
-        pass
+    """При подключении HDMI звук идёт на него, при отключении возвращается."""
+    if not profile_flag("auto_hdmi"):
+        return
     ensure_hdmi_profiles()
     sk = sinks()
     hd = [x for x in sk if x["hdmi"] and x["available"]]
@@ -250,30 +373,487 @@ def audio_step():
         if other:
             set_sink(other[0]["name"])
 
-def audio_loop():
-    while True:
+
+# ───────────────────────── экраны (HDMI, ТВ, проектор) ─────────────────────────
+def xr_query():
+    c, o = run(["xrandr", "--query"], 8)
+    outs, cur = [], None
+    for line in o.splitlines():
+        m = re.match(r"^(\S+) (connected|disconnected)(?: primary)?(?: (\d+)x(\d+)\+(-?\d+)\+(-?\d+))?", line)
+        if m:
+            cur = {"name": m.group(1), "connected": m.group(2) == "connected", "modes": [], "current": "", "preferred": "", "pos": ""}
+            if m.group(3):
+                cur["pos"] = "%s,%s" % (m.group(5), m.group(6))
+            outs.append(cur)
+            continue
+        m = re.match(r"^\s+(\d+x\d+)i?\s+(.+)$", line)
+        if m and cur:
+            if m.group(1) not in cur["modes"]:
+                cur["modes"].append(m.group(1))
+            if "*" in m.group(2):
+                cur["current"] = m.group(1)
+            if "+" in m.group(2) and not cur["preferred"]:
+                cur["preferred"] = m.group(1)
+    return outs
+
+
+def is_internal(n):
+    return n.startswith(("eDP", "LVDS", "DSI"))
+
+
+def split_outputs(outs):
+    con = [o for o in outs if o["connected"]]
+    internal = [o for o in con if is_internal(o["name"])]
+    if not internal and con:
+        internal = [con[0]]
+    ext = [o for o in con if o not in internal]
+    return (internal[0] if internal else None), ext
+
+
+def area(m):
+    w, h = m.split("x")
+    return int(w) * int(h)
+
+
+def apply_display_mode(mode):
+    outs = xr_query()
+    inn, ext = split_outputs(outs)
+    if not inn:
+        return {"ok": False, "detail": "нет подключённых экранов"}
+    gone = []
+    for o in outs:
+        if not o["connected"] and o["current"]:
+            gone += ["--output", o["name"], "--off"]
+    if not ext:
+        cmd = ["xrandr", "--output", inn["name"], "--auto", "--primary", "--pos", "0x0"] + gone
+    else:
+        e = ext[0]
+        rest = []
+        for x in ext[1:]:
+            rest += ["--output", x["name"], "--off"]
+        if mode == "mirror":
+            common = [m for m in inn["modes"] if m in e["modes"]]
+            if common:
+                m = max(common, key=area)
+                cmd = ["xrandr", "--output", inn["name"], "--mode", m, "--pos", "0x0", "--primary",
+                       "--output", e["name"], "--mode", m, "--pos", "0x0"]
+            else:
+                im = inn["current"] or inn["preferred"] or (inn["modes"][0] if inn["modes"] else "")
+                em = e["preferred"] or (e["modes"][0] if e["modes"] else "")
+                cmd = ["xrandr", "--output", inn["name"], "--mode", im, "--pos", "0x0", "--primary",
+                       "--output", e["name"], "--mode", em, "--scale-from", im, "--pos", "0x0"]
+        elif mode == "extend-left":
+            cmd = ["xrandr", "--output", e["name"], "--auto", "--pos", "0x0",
+                   "--output", inn["name"], "--auto", "--primary", "--right-of", e["name"]]
+        elif mode == "external":
+            cmd = ["xrandr", "--output", e["name"], "--auto", "--primary", "--pos", "0x0", "--output", inn["name"], "--off"]
+        elif mode == "internal":
+            cmd = ["xrandr", "--output", inn["name"], "--auto", "--primary", "--pos", "0x0", "--output", e["name"], "--off"]
+        else:  # extend-right
+            cmd = ["xrandr", "--output", inn["name"], "--auto", "--primary", "--pos", "0x0",
+                   "--output", e["name"], "--auto", "--right-of", inn["name"]]
+        cmd += rest + gone
+    c, o = run(cmd, 15)
+    return {"ok": c == 0, "detail": "" if c == 0 else o.strip()[-200:]}
+
+
+def set_resolution(name, mode):
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name or "") or not re.fullmatch(r"\d+x\d+", mode or ""):
+        return {"ok": False, "detail": "неверные параметры"}
+    c, o = run(["xrandr", "--output", name, "--mode", mode], 15)
+    return {"ok": c == 0, "detail": "" if c == 0 else o.strip()[-200:]}
+
+
+def displays_info():
+    outs = xr_query()
+    inn, ext = split_outputs(outs)
+    p = profile_get()
+    return {"outputs": [dict(o, internal=bool(inn and o["name"] == inn["name"])) for o in outs if o["connected"]],
+            "mode": p.get("display_mode", "mirror"), "auto": p.get("auto_display", True) is not False,
+            "external": len(ext)}
+
+
+DISP = {"sig": None}
+
+
+def display_step():
+    outs = xr_query()
+    sig = tuple(sorted(o["name"] for o in outs if o["connected"]))
+    if DISP["sig"] is None:
+        DISP["sig"] = sig
+        if len(sig) > 1 and profile_flag("auto_display"):
+            apply_display_mode(profile_get().get("display_mode", "mirror"))
+        return
+    if sig != DISP["sig"]:
+        DISP["sig"] = sig
+        if profile_flag("auto_display"):
+            time.sleep(1.5)
+            apply_display_mode(profile_get().get("display_mode", "mirror"))
+
+
+# ───────────────────────── Bluetooth ─────────────────────────
+BT_JOB = {"state": "idle", "msg": "", "passkey": "", "mac": ""}
+BT_SCAN = {"until": 0.0}
+MAC = re.compile(r"^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")
+
+
+def bt_available():
+    return run(["bluetoothctl", "show"], 5)[0] == 0 and "Controller" in run(["bluetoothctl", "show"], 5)[1]
+
+
+def bt_info(mac):
+    c, o = run(["bluetoothctl", "info", mac], 5)
+    d = {"mac": mac, "name": "", "paired": False, "connected": False, "trusted": False, "icon": ""}
+    for l in o.splitlines():
+        l = l.strip()
+        if l.startswith("Name:"):
+            d["name"] = l[5:].strip()
+        elif l.startswith("Alias:") and not d["name"]:
+            d["name"] = l[6:].strip()
+        elif l.startswith("Paired:"):
+            d["paired"] = l.endswith("yes")
+        elif l.startswith("Connected:"):
+            d["connected"] = l.endswith("yes")
+        elif l.startswith("Trusted:"):
+            d["trusted"] = l.endswith("yes")
+        elif l.startswith("Icon:"):
+            d["icon"] = l[5:].strip()
+    return d
+
+
+def bt_state(with_devices=True):
+    c, o = run(["bluetoothctl", "show"], 5)
+    if c != 0 or "Controller" not in o:
+        return {"available": False, "powered": False, "devices": [], "scanning": False}
+    powered = re.search(r"Powered:\s*yes", o) is not None
+    st = {"available": True, "powered": powered, "scanning": time.time() < BT_SCAN["until"], "devices": []}
+    if with_devices and powered:
+        devs = []
+        for l in run(["bluetoothctl", "devices"], 5)[1].splitlines():
+            m = re.match(r"^Device ([0-9A-Fa-f:]{17}) (.*)$", l.strip())
+            if m:
+                devs.append((m.group(1), m.group(2)))
+        for mac, nm in devs[:30]:
+            i = bt_info(mac)
+            i["name"] = i["name"] or nm
+            if re.fullmatch(r"([0-9A-Fa-f]{2}[-:]){5}[0-9A-Fa-f]{2}", i["name"]) and not i["paired"]:
+                continue  # устройства без имени не показываем
+            st["devices"].append(i)
+        st["devices"].sort(key=lambda d: (not d["connected"], not d["paired"], d["name"].lower()))
+    return st
+
+
+def bt_brief():
+    c, o = run(["bluetoothctl", "show"], 4)
+    if c != 0 or "Controller" not in o:
+        return {"available": False, "powered": False, "connected": []}
+    powered = re.search(r"Powered:\s*yes", o) is not None
+    names = []
+    if powered:
+        for l in run(["bluetoothctl", "devices", "Connected"], 4)[1].splitlines():
+            m = re.match(r"^Device ([0-9A-Fa-f:]{17}) (.*)$", l.strip())
+            if m:
+                names.append(m.group(2))
+    return {"available": True, "powered": powered, "connected": names}
+
+
+def bt_power(on):
+    if on:
+        run(["rfkill", "unblock", "bluetooth"], 5)
+        run(["bluetoothctl", "power", "on"], 8)
+    else:
+        run(["bluetoothctl", "power", "off"], 8)
+    return bt_state()
+
+
+def bt_scan_start():
+    st = bt_state(False)
+    if not st["powered"]:
+        bt_power(True)
+    if time.time() < BT_SCAN["until"]:
+        return
+    BT_SCAN["until"] = time.time() + 16
+    try:
+        subprocess.Popen(["bluetoothctl", "--timeout", "15", "scan", "on"], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        BT_SCAN["until"] = 0
+
+
+def bt_pair_job(mac):
+    BT_JOB.update(state="running", msg="Соединяюсь…", passkey="", mac=mac)
+    try:
+        p = subprocess.Popen(["bluetoothctl", "--agent", "KeyboardDisplay"], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    except OSError as e:
+        BT_JOB.update(state="error", msg="bluetoothctl недоступен: %s" % e)
+        return
+    killer = threading.Timer(90, p.kill)
+    killer.start()
+
+    def send(s):
         try:
-            audio_step()
+            p.stdin.write(s + "\n")
+            p.stdin.flush()
         except Exception:
             pass
+
+    paired = connected = failed = False
+    try:
+        send("default-agent")
+        send("pair " + mac)
+        for raw in p.stdout:
+            line = ANSI.sub("", raw).strip()
+            low = line.lower()
+            m = re.search(r"(?:passkey|pin code):?\s*(\d{4,6})", line, re.I)
+            if m and "confirm" not in low:
+                BT_JOB["passkey"] = m.group(1)
+                BT_JOB["msg"] = "Введи на устройстве код %s и нажми Enter" % m.group(1)
+            if "confirm passkey" in low or "request confirmation" in low or "authorize service" in low or "request authorization" in low:
+                m2 = re.search(r"(\d{6})", line)
+                if m2:
+                    BT_JOB["passkey"] = m2.group(1)
+                send("yes")
+            if "enter pin code" in low:
+                send("0000")
+            if "pairing successful" in low:
+                paired = True
+                BT_JOB["msg"] = "Подключаю…"
+                send("trust " + mac)
+                send("connect " + mac)
+            if "connection successful" in low:
+                connected = True
+                break
+            if "failed to pair" in low or "authentication failed" in low or "authentication canceled" in low or "not available" in low and "device" in low:
+                failed = True
+                break
+            if paired and "failed to connect" in low:
+                failed = True
+                break
+    finally:
+        send("quit")
+        killer.cancel()
+        try:
+            p.kill()
+        except Exception:
+            pass
+    if connected:
+        BT_JOB.update(state="done", msg="Устройство подключено", passkey="")
+    elif paired:
+        BT_JOB.update(state="done", msg="Устройство сопряжено, но подключиться не удалось. Нажми «Подключить».", passkey="")
+    else:
+        BT_JOB.update(state="error", msg="Не удалось соединиться. Включи режим сопряжения на устройстве и попробуй снова.", passkey="")
+
+
+def bt_action(action, mac):
+    if not MAC.match(mac or ""):
+        return {"ok": False, "detail": "неверный адрес"}
+    if action == "pair":
+        if BT_JOB["state"] == "running":
+            return {"ok": True}
+        threading.Thread(target=bt_pair_job, args=(mac,), daemon=True).start()
+        return {"ok": True}
+    cmd = {"connect": ["bluetoothctl", "connect", mac], "disconnect": ["bluetoothctl", "disconnect", mac],
+           "remove": ["bluetoothctl", "remove", mac], "trust": ["bluetoothctl", "trust", mac]}.get(action)
+    if not cmd:
+        return {"ok": False, "detail": "неизвестное действие"}
+    c, o = run(cmd, 25)
+    return {"ok": c == 0 and "Failed" not in o, "detail": o.strip()[-160:]}
+
+
+# ───────────────────────── принтеры ─────────────────────────
+PRN = "/usr/local/sbin/amici-printer"
+
+
+def printers_state():
+    c, o = run(["lpstat", "-p", "-d"], 8)
+    if c != 0 and "scheduler" in o.lower():
+        return {"available": False, "printers": [], "detail": "служба печати не запущена"}
+    uris = {}
+    for l in run(["lpstat", "-v"], 8)[1].splitlines():
+        m = re.match(r"^device for (\S+): (.*)$", l.strip())
+        if m:
+            uris[m.group(1)] = m.group(2)
+    jobs = {}
+    for l in run(["lpstat", "-o"], 8)[1].splitlines():
+        m = re.match(r"^(\S+)-\d+\s", l)
+        if m:
+            jobs[m.group(1)] = jobs.get(m.group(1), 0) + 1
+    default = ""
+    pr = []
+    for l in o.splitlines():
+        m = re.match(r"^system default destination: (\S+)", l.strip())
+        if m:
+            default = m.group(1)
+        m = re.match(r"^printer (\S+) (.*)$", l.strip())
+        if m:
+            rest = m.group(2)
+            state = "печатает" if "now printing" in rest else ("отключён" if "disabled" in rest else "готов")
+            pr.append({"name": m.group(1), "state": state, "enabled": "disabled" not in rest,
+                       "uri": uris.get(m.group(1), ""), "jobs": jobs.get(m.group(1), 0)})
+    for p in pr:
+        p["default"] = p["name"] == default
+    return {"available": True, "printers": pr, "default": default}
+
+
+def printer_options(name):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", name or ""):
+        return []
+    out = []
+    for l in run(["lpoptions", "-p", name, "-l"], 10)[1].splitlines():
+        m = re.match(r"^([^/:]+)/([^:]*):\s*(.*)$", l)
+        if not m:
+            continue
+        choices, cur = [], ""
+        for ch in m.group(3).split():
+            if ch.startswith("*"):
+                ch = ch[1:]
+                cur = ch
+            choices.append(ch)
+        if len(choices) > 1:
+            out.append({"key": m.group(1), "label": m.group(2).strip() or m.group(1), "choices": choices[:40], "current": cur})
+    return out[:14]
+
+
+def printer_discover():
+    c, o = sh(["sudo", "-n", PRN, "discover"], 60)
+    found = []
+    for l in o.splitlines():
+        m = re.match(r"^(network|direct) (\S+)(?: \"([^\"]*)\")?", l.strip())
+        if not m:
+            continue
+        uri = m.group(2)
+        if uri in ("ipp", "ipps", "socket", "lpd", "dnssd", "usb", "hp"):
+            continue
+        label = uri
+        mm = re.match(r"^dnssd://([^/._]+(?:%20[^/._]+)*)", uri)
+        if mm:
+            label = mm.group(1).replace("%20", " ")
+        found.append({"uri": uri, "kind": m.group(1), "label": label})
+    # убираем дубли, оставляем dnssd-адреса (они устойчивее)
+    seen, res = set(), []
+    for f in sorted(found, key=lambda x: (not x["uri"].startswith("dnssd"), x["label"])):
+        if f["label"] in seen:
+            continue
+        seen.add(f["label"])
+        res.append(f)
+    return res[:30]
+
+
+def printer_action(b):
+    act = b.get("action")
+    name = re.sub(r"[^A-Za-z0-9_-]", "_", str(b.get("name", "")))[:60]
+    if act == "add":
+        cmd = ["sudo", "-n", PRN, "add", name, str(b.get("uri", ""))]
+        if b.get("model"):
+            cmd.append(str(b["model"]))
+    elif act in ("remove", "default", "enable", "disable", "test", "cancel"):
+        cmd = ["sudo", "-n", PRN, act, name]
+    elif act == "option":
+        cmd = ["sudo", "-n", PRN, "option", name, str(b.get("key", "")), str(b.get("value", ""))]
+    else:
+        return {"ok": False, "detail": "неизвестное действие"}
+    c, o = sh(cmd, 90)
+    return {"ok": c == 0, "detail": "" if c == 0 else o.strip()[-240:]}
+
+
+# ───────────────────────── обновления ─────────────────────────
+UPD = {"t": 0.0, "data": None}
+
+
+def updates_info(force=False):
+    if not force and UPD["data"] is not None and time.time() - UPD["t"] < 90:
+        return UPD["data"]
+    c, out = sh(["sudo", "-n", "/usr/local/sbin/amici-update-status"], 400)
+    try:
+        d = json.loads(out.strip().splitlines()[-1])
+    except Exception:
+        d = {"version": "?", "updates": 0, "packages": [], "error": "не удалось проверить: %s" % out.strip()[-160:]}
+    UPD["t"], UPD["data"] = time.time(), d
+    return d
+
+
+def update_job():
+    JOBS["update"] = {"state": "running", "log": ""}
+    lines = []
+    try:
+        p = subprocess.Popen(["sudo", "-n", "/usr/local/sbin/amici-update-now"], stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, bufsize=1)
+        for raw in p.stdout:
+            lines.append(ANSI.sub("", raw).rstrip())
+            lines = lines[-60:]
+            JOBS["update"]["log"] = "\n".join(lines[-14:])
+        p.wait()
+        JOBS["update"] = {"state": "done" if p.returncode == 0 else "error", "log": "\n".join(lines[-14:])}
+    except Exception as e:
+        JOBS["update"] = {"state": "error", "log": str(e)}
+    UPD["data"] = None
+
+
+# ───────────────────────── статус для верхней панели ─────────────────────────
+STATUS = {}
+MEDIA = {"seq": 0, "action": "", "poll": 0.0}
+
+
+def status_loop():
+    while True:
+        try:
+            STATUS.update({"battery": get_battery(), "net": get_net(), "volume": get_volume(), "bt": bt_brief(),
+                           "t": time.time()})
+        except Exception:
+            pass
+        time.sleep(4)
+
+
+def kbd_current():
+    if not kbd:
+        return {"current": "", "layouts": []}
+    try:
+        lay = kbd.active_layouts()
+        g = kbd.group()
+        return {"current": lay[g] if g < len(lay) else (lay[0] if lay else ""), "layouts": lay}
+    except Exception:
+        return {"current": "", "layouts": []}
+
+
+def hw_loop():
+    while True:
+        for fn in (audio_step, display_step):
+            try:
+                fn()
+            except Exception:
+                pass
         time.sleep(3)
 
+
 def open_url(url):
-    from urllib.parse import urlparse as up
-    u = up(url)
+    u = urlparse(url)
     host = (u.hostname or "").lower()
-    site = up(api_base()).hostname or ""
-    ok = u.scheme in ("http", "https") and (host in ("youtu.be", "youtube.com", "www.youtube.com", "music.youtube.com", "m.youtube.com") or host == site)
+    ok = u.scheme in ("http", "https") and (host in ("youtu.be", "youtube.com", "www.youtube.com", "music.youtube.com", "m.youtube.com") or host == site_host())
     if not ok:
         return False
     subprocess.Popen(["firefox-esr", url], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return True
 
-def sound_enabled():
+
+def play_video(url):
+    u = urlparse(url)
+    if u.scheme not in ("http", "https") or (u.hostname or "").lower() != site_host():
+        return False
     try:
-        return json.loads(PROFILE.read_text()).get("sounds", True) is not False
-    except Exception:
-        return True
+        subprocess.Popen(["mpv", "--force-window=immediate", "--keep-open=yes", "--ontop", "--title=Amici", "--", url],
+                         start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return False
+    return True
+
+
+def to_int(v, d=0):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return d
+
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -281,8 +861,9 @@ class H(BaseHTTPRequestHandler):
     def send(self, code, obj, ctype="application/json"):
         raw = obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code)
-        self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype != "application/octet-stream" else ""))
+        self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith("text/") or ctype == "application/json" else ""))
         self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(raw)
 
@@ -291,6 +872,8 @@ class H(BaseHTTPRequestHandler):
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_BODY:
+            return {"_too_big": True}
         try:
             return json.loads(self.rfile.read(n) or b"{}")
         except Exception:
@@ -307,18 +890,17 @@ class H(BaseHTTPRequestHandler):
             f = (UI / p[4:]).resolve()
             if UI.resolve() not in f.parents or not f.is_file():
                 return self.send(404, {"detail": "not found"})
-            ct = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}.get(f.suffix, "application/octet-stream")
-            return self.send(200, f.read_bytes(), ct)
+            return self.send(200, f.read_bytes(), CT.get(f.suffix, "application/octet-stream"))
         if p == "/api/hw":
             if not HW.exists():
                 sh(["sudo", "-n", "/usr/local/sbin/amici-hw-scan"])
             return self.send(200, json.loads(HW.read_text()) if HW.exists() else {"items": [], "unknown": []})
         if p == "/api/updates":
-            _, out = sh(["sudo", "-n", "/usr/local/sbin/amici-update-status"])
-            d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
-            return self.send(200, d)
+            return self.send(200, updates_info(q.get("force") == "1"))
+        if p == "/api/updates/job":
+            return self.send(200, JOBS.get("update", {"state": "idle", "log": ""}))
         if p == "/api/profile":
-            return self.send(200, json.loads(PROFILE.read_text()) if PROFILE.exists() else {})
+            return self.send(200, profile_get())
         if p == "/api/me":
             c, d = remote("GET", "/users/me/")
             return self.send(200 if c == 200 else 401, d)
@@ -338,18 +920,26 @@ class H(BaseHTTPRequestHandler):
             return self.send(404, {"detail": "not found"})
         if p == "/api/menu":
             return self.send(200, {"open": MENU["open"]})
+        if p == "/api/quick":
+            return self.send(200, {"open": QUICK["open"]})
         if p == "/api/state":
             c = cmdline()
-            return self.send(200, {"live": "boot=live" in c, "install": "amici.install" in c, "site": api_base().rsplit("/api/", 1)[0]})
+            return self.send(200, {"live": "boot=live" in c, "install": "amici.install" in c, "site": api_base().rsplit("/api/", 1)[0],
+                                   "compositor": subprocess.run(["pgrep", "-x", "picom"], capture_output=True).returncode == 0})
+        if p == "/api/status":
+            d = dict(STATUS)
+            d["kbd"] = kbd_current()
+            return self.send(200, d)
         if p == "/api/stickers":
             return self.send(200, json.loads(STICKERS.read_text()) if STICKERS.exists() else {"items": []})
         if p == "/api/wifi":
             return self.send(200, wifi_list())
         if p == "/api/feed":
-            c, d = remote("GET", "/feed/")
+            c, d = remote("GET", "/feed/?page=%d" % max(1, to_int(q.get("page"), 1)), timeout=20)
             return self.send(200 if c == 200 else 401, d)
-        if p == "/api/quick":
-            return self.send(200, {"open": QUICK["open"]})
+        if p == "/api/post/comments":
+            c, d = remote("GET", "/posts/%d/comments/?page=%d&page_size=30" % (to_int(q.get("id")), max(1, to_int(q.get("page"), 1))))
+            return self.send(200 if c == 200 else 401, d)
         if p == "/api/sinks":
             return self.send(200, {"sinks": sinks()})
         if p == "/api/volume":
@@ -369,14 +959,49 @@ class H(BaseHTTPRequestHandler):
             return self.send(200 if c == 200 else 401, d)
         if p == "/api/thread":
             kind = "group" if q.get("type") == "group" else "private"
-            c, d = remote("GET", "/chats/%s/%d/" % (kind, int(q.get("id", 0))))
+            c, d = remote("GET", "/chats/%s/%d/" % (kind, to_int(q.get("id"))))
             return self.send(200 if c == 200 else 401, d)
         if p == "/api/user":
-            c, d = remote("GET", "/users/%d/" % int(q.get("id", 0)))
+            c, d = remote("GET", "/users/%d/" % to_int(q.get("id")))
             return self.send(200 if c == 200 else 401, d)
         if p == "/api/userposts":
-            c, d = remote("GET", "/posts/user/%d/" % int(q.get("id", 0)))
+            c, d = remote("GET", "/posts/user/%d/" % to_int(q.get("id")))
             return self.send(200 if c == 200 else 401, d)
+        if p == "/api/playlists":
+            c, d = remote_all("/playlists/my/")
+            return self.send(200 if c == 200 else 401, {"results": d} if c == 200 else d)
+        if p == "/api/music/audio":
+            vid = re.sub(r"[^A-Za-z0-9_-]", "", q.get("video_id", ""))[:20]
+            c, d = remote("GET", "/music/audio-url/?video_id=" + quote(vid), timeout=45)
+            return self.send(200 if c == 200 else (c or 502), d)
+        if p == "/api/media":
+            MEDIA["poll"] = time.time()
+            return self.send(200, {"seq": MEDIA["seq"], "action": MEDIA["action"]})
+        if p == "/api/kbd":
+            return self.send(200, kbd.state() if kbd else {"layouts": [], "all": [], "toggles": []})
+        if p == "/api/displays":
+            return self.send(200, displays_info())
+        if p == "/api/bt":
+            return self.send(200, bt_state())
+        if p == "/api/bt/job":
+            return self.send(200, BT_JOB)
+        if p == "/api/printers":
+            return self.send(200, printers_state())
+        if p == "/api/printers/options":
+            return self.send(200, {"options": printer_options(q.get("name", ""))})
+        if p == "/api/printers/discover":
+            return self.send(200, {"found": printer_discover()})
+        if p == "/api/printers/models":
+            qq = re.sub(r"[^A-Za-z0-9 ._+-]", "", q.get("q", ""))[:60]
+            if len(qq) < 2:
+                return self.send(200, {"models": []})
+            c, o = sh(["sudo", "-n", PRN, "models", qq], 70)
+            ms = []
+            for l in o.splitlines():
+                parts = l.split(None, 1)
+                if len(parts) == 2:
+                    ms.append({"id": parts[0], "name": parts[1]})
+            return self.send(200, {"models": ms})
         return self.send(404, {"detail": "not found"})
 
     def do_POST(self):
@@ -384,8 +1009,14 @@ class H(BaseHTTPRequestHandler):
         if not self.host_ok() or self.headers.get("X-Amici-Local") != "1":
             return self.send(403, {"detail": "forbidden"})
         p, b = self.path.split("?")[0], self.body()
+        if b.get("_too_big"):
+            return self.send(413, {"ok": False, "detail": "файл слишком большой"})
         CFG.mkdir(parents=True, exist_ok=True)
         if p == "/api/profile":
+            old = profile_get()
+            for k in ("keyboard",):  # служебные поля не затираем окнами, которые о них не знают
+                if k not in b and k in old:
+                    b[k] = old[k]
             PROFILE.write_text(json.dumps(b, ensure_ascii=False))
             apply_profile()
             return self.send(200, {"ok": True})
@@ -393,8 +1024,9 @@ class H(BaseHTTPRequestHandler):
             sh(["sudo", "-n", "/usr/local/sbin/amici-hw-fix"])
             return self.send(200, json.loads(HW.read_text()) if HW.exists() else {})
         if p == "/api/updates/install":
-            code, out = sh(["sudo", "-n", "/usr/local/sbin/amici-update-now"])
-            return self.send(200, {"ok": code == 0, "log": "\n".join(out.splitlines()[-12:])})
+            if JOBS.get("update", {}).get("state") != "running":
+                threading.Thread(target=update_job, daemon=True).start()
+            return self.send(200, {"ok": True})
         if p == "/api/login":
             c, d = remote("POST", "/auth/login/", {"username": b.get("username", ""), "password": b.get("password", "")}, auth=False)
             if c == 200 and d.get("token"):
@@ -415,19 +1047,20 @@ class H(BaseHTTPRequestHandler):
             TOKEN.unlink(missing_ok=True)
             return self.send(200, {"ok": True})
         if p == "/api/sync":
-            local = json.loads(PROFILE.read_text()) if PROFILE.exists() else {}
+            local = profile_get()
             if b.get("direction") == "pull":
                 c, d = remote("GET", "/users/me/os-profile/")
                 if c == 200 and d.get("data"):
                     merged = dict(d["data"])
-                    # обои, выбранные на этом компьютере, остаются только здесь
-                    if local.get("wallpaper_local") is not None:
-                        merged["wallpaper_local"] = local["wallpaper_local"]
+                    # обои, выбранные на этом компьютере, и раскладка остаются только здесь
+                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display"):
+                        if local.get(k) is not None:
+                            merged[k] = local[k]
                     PROFILE.write_text(json.dumps(merged, ensure_ascii=False))
                     apply_profile()
                     return self.send(200, {"ok": True, "data": merged})
                 return self.send(200, {"ok": False, "detail": "на сервере профиля пока нет"})
-            payload = {k: v for k, v in local.items() if k != "wallpaper_local"}
+            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display")}
             c, d = remote("PUT", "/users/me/os-profile/", {"data": payload})
             return self.send(200, {"ok": c == 200, "detail": d.get("detail", "")})
         if p == "/api/menu":
@@ -459,7 +1092,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if p == "/api/power":
             if b.get("action") in ("reboot", "poweroff"):
-                subprocess.Popen(["systemctl", b["action"]])
+                play_sound("shutdown")
+                subprocess.Popen(["sh", "-c", "sleep 1.6; systemctl %s" % b["action"]])
                 return self.send(200, {"ok": True})
             return self.send(400, {"detail": "неверное действие"})
         if p == "/api/wifi/connect":
@@ -472,22 +1106,58 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"ok": set_sink(str(b.get("name", "")))})
         if p == "/api/openurl":
             return self.send(200, {"ok": open_url(str(b.get("url", "")))})
+        if p == "/api/playvideo":
+            return self.send(200, {"ok": play_video(str(b.get("url", "")))})
         if p == "/api/volume":
             if b.get("mute"):
                 return self.send(200, set_volume(mute=True))
-            return self.send(200, set_volume(int(b.get("volume", 50))))
+            return self.send(200, set_volume(to_int(b.get("volume"), 50)))
         if p == "/api/brightness":
-            v = max(5, min(100, int(b.get("brightness", 80))))
+            v = max(5, min(100, to_int(b.get("brightness"), 80)))
             run(["brightnessctl", "set", "%d%%" % v])
             return self.send(200, get_brightness())
         if p == "/api/sound":
-            n = b.get("name")
-            if n in ("startup", "click", "notify", "error") and sound_enabled():
-                try:
-                    subprocess.Popen(["/usr/local/bin/amici-sound", n], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                except OSError:
-                    pass
+            play_sound(b.get("name"))
             return self.send(200, {"ok": True})
+        if p == "/api/media":
+            act = b.get("action")
+            if act in ("play", "next", "prev", "stop"):
+                MEDIA["seq"] += 1
+                MEDIA["action"] = act
+                # окно плеера не открыто: по кнопке «play» открываем его
+                if act == "play" and time.time() - MEDIA["poll"] > 3:
+                    try:
+                        subprocess.Popen(APPS["music"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    except OSError:
+                        pass
+            return self.send(200, {"ok": True})
+        if p == "/api/kbd":
+            if not kbd:
+                return self.send(200, {"ok": False})
+            return self.send(200, kbd.save(b.get("layouts") or [], b.get("toggle") or ""))
+        if p == "/api/kbd/next":
+            if kbd:
+                kbd.next_group()
+            return self.send(200, kbd_current())
+        if p == "/api/displays/mode":
+            mode = b.get("mode") if b.get("mode") in ("mirror", "extend-right", "extend-left", "external", "internal") else "mirror"
+            pr = profile_get(); pr["display_mode"] = mode; PROFILE.write_text(json.dumps(pr, ensure_ascii=False))
+            r = apply_display_mode(mode)
+            return self.send(200, r)
+        if p == "/api/displays/auto":
+            pr = profile_get(); pr["auto_display"] = bool(b.get("on", True)); PROFILE.write_text(json.dumps(pr, ensure_ascii=False))
+            return self.send(200, {"ok": True})
+        if p == "/api/displays/resolution":
+            return self.send(200, set_resolution(str(b.get("name", "")), str(b.get("mode", ""))))
+        if p == "/api/bt/power":
+            return self.send(200, bt_power(bool(b.get("on"))))
+        if p == "/api/bt/scan":
+            bt_scan_start()
+            return self.send(200, {"ok": True})
+        if p == "/api/bt/action":
+            return self.send(200, bt_action(b.get("action"), str(b.get("mac", ""))))
+        if p == "/api/printers/action":
+            return self.send(200, printer_action(b))
         if p in ("/api/store/install", "/api/store/remove"):
             sid = str(b.get("id", ""))
             if not re.fullmatch(r"[a-z0-9-]{1,40}", sid):
@@ -499,19 +1169,68 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/send":
             data = {"content": str(b.get("content", ""))[:4000], "message_type": "text"}
             if b.get("group"):
-                data["group"] = int(b["group"])
+                data["group"] = to_int(b["group"])
             else:
-                data["receiver"] = int(b.get("receiver", 0))
+                data["receiver"] = to_int(b.get("receiver"))
             c, d = remote("POST", "/messages/send/", data)
             return self.send(200, {"ok": c in (200, 201), "detail": d.get("error") or d.get("detail") or "", "message": d})
         if p == "/api/read":
-            remote("POST", "/chats/%d/read/" % int(b.get("id", 0)), {})
+            remote("POST", "/chats/%d/read/" % to_int(b.get("id")), {})
+            return self.send(200, {"ok": True})
+        # ── лента: лайки, реакции, комментарии, создание и удаление записей ──
+        if p == "/api/post/like":
+            c, d = remote("POST" if b.get("on", True) else "DELETE", "/posts/%d/like/" % to_int(b.get("id")))
+            return self.send(200, {"ok": c in (200, 201, 204), "detail": d.get("error") or d.get("detail") or ""})
+        if p == "/api/post/react":
+            pid = to_int(b.get("id"))
+            if b.get("type"):
+                c, d = remote("POST", "/posts/%d/reaction/" % pid, {"reaction_type": str(b["type"])})
+            else:
+                c, d = remote("DELETE", "/posts/%d/reaction/" % pid)
+            return self.send(200, {"ok": c in (200, 201, 204), "detail": d.get("error") or d.get("detail") or ""})
+        if p == "/api/post/comment":
+            txt = str(b.get("content", "")).strip()[:2000]
+            if not txt:
+                return self.send(200, {"ok": False, "detail": "пустой комментарий"})
+            c, d = remote("POST", "/posts/%d/comments/" % to_int(b.get("id")), {"content": txt})
+            return self.send(200, {"ok": c in (200, 201), "detail": d.get("error") or d.get("detail") or str(d.get("content") or d.get("text") or ""), "comment": d})
+        if p == "/api/post/delete":
+            c, d = remote("DELETE", "/posts/%d/" % to_int(b.get("id")))
+            return self.send(200, {"ok": c in (200, 204), "detail": d.get("error") or d.get("detail") or ""})
+        if p == "/api/post/create":
+            fields, files = [("content", str(b.get("content", ""))[:5000])], []
+            if b.get("group_id"):
+                fields.append(("group_id", to_int(b["group_id"])))
+            for i, du in enumerate((b.get("images") or [])[:10]):
+                mime, raw = data_url(du)
+                if not raw or not mime.startswith("image/") or len(raw) > 20 * 1024 * 1024:
+                    return self.send(200, {"ok": False, "detail": "картинка %d не подходит (нужен файл до 20 МБ)" % (i + 1)})
+                files.append(("images", "photo%d.%s" % (i + 1, mime.split("/")[1].replace("jpeg", "jpg")), mime, raw))
+            if b.get("video"):
+                mime, raw = data_url(b["video"])
+                if not raw or not mime.startswith("video/"):
+                    return self.send(200, {"ok": False, "detail": "не удалось прочитать видео"})
+                files.append(("video", "video.%s" % ({"video/quicktime": "mov", "video/webm": "webm"}.get(mime, "mp4")), mime, raw))
+            if b.get("poll_question"):
+                fields.append(("poll_question", str(b["poll_question"])[:300]))
+                fields.append(("poll_type", "multiple" if b.get("poll_type") == "multiple" else "single"))
+                for o in (b.get("poll_options") or [])[:10]:
+                    if str(o).strip():
+                        fields.append(("poll_options", str(o).strip()[:120]))
+            if not b.get("content") and not files and not b.get("poll_question"):
+                return self.send(200, {"ok": False, "detail": "напиши текст или добавь фото, видео или опрос"})
+            c, d = remote_multipart("/posts/", fields, files)
+            if c in (200, 201):
+                return self.send(200, {"ok": True, "post": d})
+            return self.send(200, {"ok": False, "detail": d.get("error") or d.get("detail") or str(d)[:200]})
+        if p == "/api/music/listen":
+            remote("POST", "/songs/%d/increment-listen/" % to_int(b.get("id")), {})
             return self.send(200, {"ok": True})
         if p == "/api/window":
             page = b.get("page")
             if page not in PAGES:
                 return self.send(400, {"detail": "неизвестное окно"})
-            qs = "&".join("%s=%d" % (k, int(b[k])) for k in ("id", "user") if b.get(k) is not None)
+            qs = "&".join("%s=%d" % (k, to_int(b[k])) for k in ("id", "user") if b.get(k) is not None)
             subprocess.Popen([OPEN, page + ("?" + qs if qs else ""), PAGES[page], "900" if page == "chat.html" else "620", "600"],
                              start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return self.send(200, {"ok": True})
@@ -526,13 +1245,15 @@ class H(BaseHTTPRequestHandler):
             if len(img) > 12 * 1024 * 1024 or not (img[:4] == b"\x89PNG" or img[:2] == b"\xff\xd8"):
                 return self.send(400, {"detail": "нужен PNG или JPEG до 12 МБ"})
             CUSTOM_WP.write_bytes(img)
-            prof = json.loads(PROFILE.read_text()) if PROFILE.exists() else {}
+            prof = profile_get()
             prof["wallpaper_local"], prof["wp_t"] = "custom", int(time.time())
             PROFILE.write_text(json.dumps(prof, ensure_ascii=False))
             apply_profile()
             return self.send(200, {"ok": True})
         return self.send(404, {"detail": "not found"})
 
+
 if __name__ == "__main__":
-    threading.Thread(target=audio_loop, daemon=True).start()
+    for fn in (hw_loop, status_loop):
+        threading.Thread(target=fn, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

@@ -60,7 +60,7 @@ APPS = {
     "displays": [OPEN, "settings.html?tab=displays", "Настройки Amici", "900", "620"],
     "chat": [OPEN, "chat.html", "Чаты Amici", "900", "600"],
     "feed": [OPEN, "feed.html", "Лента Amici", "620", "760"],
-    "music": [OPEN, "music.html", "Мои коллекции", "540", "180"],
+    "music": [OPEN, "music.html", "Мои коллекции", "540", "482"],
     "store": [OPEN, "store.html", "Магазин Amici", "920", "640"],
     "login": [OPEN, "login.html", "Профиль Amici", "560", "440"],
     "settings": [OPEN, "settings.html", "Настройки Amici", "900", "620"],

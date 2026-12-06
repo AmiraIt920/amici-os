@@ -31,16 +31,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .sp{flex:1}
 #vol{width:90px}
 #vid{padding:0;height:306px}#vid .vh{height:16px;font-size:10px;text-align:center;color:var(--mu);line-height:16px;letter-spacing:2px}
-#yt,#vbig{position:absolute;left:0;right:0;top:16px;bottom:0;background:#000}#yt iframe{width:100%;height:100%;border:0}#vbig{display:none}
-#vid.nov #yt{display:none}#vid.nov #vbig{display:block;width:100%;height:calc(100% - 16px)}
-#eqp{height:158px}
-.eh{display:flex;gap:6px;align-items:center;margin-bottom:6px}
-.eh select{flex:1;min-width:0}
-select{background:var(--lcd);color:var(--lc);border:1px solid var(--bd);border-radius:5px;padding:4px 6px;font:12px "DejaVu Sans Mono",monospace;outline:0}
-.eqs{display:flex;gap:4px;align-items:flex-end;justify-content:space-between;background:var(--lcd);border:2px inset #000;border-radius:4px;padding:6px 8px}
-.eqs div{display:flex;flex-direction:column;align-items:center;gap:2px;font:9px "DejaVu Sans Mono",monospace;color:var(--lc)}
-.eqs input[type=range]{-webkit-appearance:slider-vertical;width:16px;height:84px}
-.eqs .g{width:1px;background:var(--bd);height:100px;opacity:.6}
+#yt{position:absolute;left:0;right:0;top:16px;bottom:0;background:#000}#yt iframe{width:100%;height:100%;border:0}
 #plp{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
 #tr{flex:1;min-height:0;overflow:auto;background:var(--lcd);border:2px inset #000;border-radius:4px;padding:2px}
 .tk{display:flex;gap:8px;padding:6px 8px;font:12px "DejaVu Sans Mono",monospace;color:var(--lc);cursor:pointer;border-radius:3px}
@@ -48,52 +39,33 @@ select{background:var(--lcd);color:var(--lc);border:1px solid var(--bd);border-r
 .tk .no{width:24px;text-align:right;opacity:.7}.tk .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tk small{opacity:.7}
 .msg{padding:24px;text-align:center;color:var(--mu);font-size:13px}
 </style></head><body data-skin="classic"><div id="app">
-<section id="vid" class="pan hid"><div class="vh">ВИДЕО</div><div id="yt"></div><canvas id="vbig" width="520" height="280"></canvas></section>
+<section id="vid" class="pan"><div class="vh">ВИДЕО</div><div id="yt"><div class="msg">Загружаю видео…</div></div></section>
 <section id="main" class="pan">
  <button class="arr up" id="aU" title="Видео">▲</button>
  <div class="m1"><div class="lcd"><div id="tc">00:00</div><canvas id="vz" width="188" height="36"></canvas></div>
-  <div class="inf"><div class="scr" id="ti"><span id="tt">Выбери песню в списке ▼</span></div><div class="scr kb" id="kb">Winamp · Web Audio</div>
+  <div class="inf"><div class="scr" id="ti"><span id="tt">Выбери песню в списке ▼</span></div><div class="scr kb" id="kb">Winamp</div>
   <div class="vr">&#128266;<input type="range" id="vol" min="0" max="100" value="80"></div></div></div>
  <input type="range" id="seek" min="0" max="1000" value="0">
  <div class="ct"><button class="cb" id="bp" title="Предыдущая (Z)"></button><button class="cb" id="bpl" title="Играть / пауза (Пробел)"></button><button class="cb" id="bs" title="Стоп (V)">&#9632;</button><button class="cb" id="bn" title="Следующая (B)"></button><span class="sp"></span>
-  <button class="cb" id="bsh" title="Вперемешку">&#8644;</button><button class="cb" id="brp" title="Повтор">&#8635;</button><button class="cb" id="bsk" title="Тема">&#127912;</button><button class="cb t" id="bq" title="Эквалайзер">EQ</button><button class="cb t" id="bl" title="Плейлист" style="margin-left:0">PL</button></div>
+  <button class="cb" id="bsh" title="Вперемешку">&#8644;</button><button class="cb" id="brp" title="Повтор">&#8635;</button><button class="cb" id="bsk" title="Тема">&#127912;</button><button class="cb t" id="bl" title="Плейлист">PL</button></div>
  <button class="arr dn" id="aD" title="Плейлисты и треки">▼</button>
 </section>
-<section id="eqp" class="pan hid"><div class="eh"><button class="cb t" id="eon" style="margin:0">ON</button><select id="epre"></select><button class="cb t" id="ers" style="margin:0">СБРОС</button></div>
- <div class="eqs" id="eqs"></div></section>
 <section id="plp" class="pan hid"><div class="eh" style="margin:0"><select id="pls"></select></div><div id="tr"><div class="msg">Загрузка…</div></div></section>
 </div>
 <script>
 var $=function(i){return document.getElementById(i)};
 $('bp').innerHTML=GLYPH('prev',16);$('bn').innerHTML=GLYPH('next',16);
-var FQ=[60,170,310,600,1000,3000,6000,12000,14000,16000],FL=['60','170','310','600','1K','3K','6K','12K','14K','16K'];
-var PRE={'Свой':null,'Нормально':[0,0,0,0,0,0,0,0,0,0],'Рок':[5,3,-3,-5,-2,2,5,6,6,6],'Поп':[-1,2,4,5,3,0,-1,-1,-1,-1],'Джаз':[4,3,1,2,-2,-2,0,2,3,4],'Классика':[0,0,0,0,0,0,-4,-4,-4,-6],'Танцы':[6,4,2,0,0,-3,-4,-4,0,0],'Бас':[7,6,5,3,1,0,0,0,0,0],'Высокие':[0,0,0,0,0,2,4,6,7,8],'Голос':[-3,-3,-1,2,4,4,3,1,0,-1],'Техно':[5,4,0,-3,-3,0,5,6,6,5],'Клуб':[0,0,3,3,3,3,2,0,0,0],'Концерт':[-3,0,2,3,3,3,2,1,1,1]};
-var SK=['classic','cloud','neon','amber'],skin='classic',EQ={on:1,pre:0,g:[0,0,0,0,0,0,0,0,0,0],p:'Нормально'},vm=0,remain=false;
-try{skin=localStorage.getItem('amici_skin2')||'classic';var s=JSON.parse(localStorage.getItem('amici_eq')||'null');if(s&&s.g&&s.g.length==10)EQ=s;vm=+(localStorage.getItem('amici_vm')||0)}catch(e){}
+var SK=['classic','cloud','neon','amber'],skin='classic',vm=1,remain=false;
+try{skin=localStorage.getItem('amici_skin2')||'classic';vm=localStorage.getItem('amici_vm')=='0'?0:1}catch(e){}
 if(SK.indexOf(skin)<0)skin='classic';document.body.dataset.skin=skin;
-function saveEQ(){try{localStorage.setItem('amici_eq',JSON.stringify(EQ))}catch(e){}}
-// ── окна-панели: видео сверху, эквалайзер и плейлисты снизу; размер окна подгоняется через заголовок страницы
-var P={v:0,e:0,l:0},HH={m:176,v:306,e:158,l:300};
-function layout(){$('vid').classList.toggle('hid',!P.v);$('eqp').classList.toggle('hid',!P.e);$('plp').classList.toggle('hid',!P.l);
- $('aU').innerHTML=P.v?'▼':'▲';$('aD').innerHTML=P.l?'▲':'▼';$('bq').classList.toggle('on',!!P.e);$('bl').classList.toggle('on',!!P.l);
- var h=HH.m+(P.v?HH.v:0)+(P.e?HH.e:0)+(P.l?HH.l:0);document.title='__size:540,'+h;setTimeout(function(){document.title='Мои коллекции'},80);if(P.v)loadVid()}
-$('aU').onclick=function(){P.v=!P.v;layout()};$('aD').onclick=$('bl').onclick=function(){P.l=!P.l;layout()};$('bq').onclick=function(){P.e=!P.e;layout()};
-// ── звуковой граф: audio -> предусилитель -> 10 полос -> анализатор -> колонки
-var AC=null,AU=new Audio(),AP=new Audio(),E=AP,pre,fl=[],an,useG=false,srcN=null,blobU='';
-function wire(a){a.onended=function(){if(E===a)next(true)};a.onplay=function(){if(E===a){playing=true;ui()}};a.onpause=function(){if(E===a&&!a.ended){playing=false;ui()}}}
-wire(AU);wire(AP);
-function graph(){if(AC)return true;try{AC=new(window.AudioContext||window.webkitAudioContext)();pre=AC.createGain();fl=FQ.map(function(f,i){var b=AC.createBiquadFilter();b.type=i==0?'lowshelf':i==9?'highshelf':'peaking';b.frequency.value=f;b.Q.value=1.1;return b});
- an=AC.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.7;srcN=AC.createMediaElementSource(AU);srcN.connect(pre);pre.connect(fl[0]);for(var i=0;i<9;i++)fl[i].connect(fl[i+1]);fl[9].connect(an);an.connect(AC.destination);applyEQ();return true}catch(e){AC=null;return false}}
-function applyEQ(){if(!AC)return;pre.gain.value=EQ.on?Math.pow(10,EQ.pre/20):1;fl.forEach(function(b,i){b.gain.value=EQ.on?EQ.g[i]:0})}
-function drawEQ(){var h='<div><span>+12</span><input type="range" id="ep" min="-12" max="12" step="0.5" value="'+EQ.pre+'" orient="vertical"><span>PRE</span></div><i class="g"></i>';
- FQ.forEach(function(f,i){h+='<div><span>'+(EQ.g[i]>0?'+':'')+EQ.g[i]+'</span><input type="range" data-b="'+i+'" min="-12" max="12" step="0.5" value="'+EQ.g[i]+'" orient="vertical"><span>'+FL[i]+'</span></div>'});$('eqs').innerHTML=h;$('eon').classList.toggle('on',!!EQ.on);
- $('epre').innerHTML=Object.keys(PRE).map(function(k){return '<option'+(k==EQ.p?' selected':'')+'>'+k+'</option>'}).join('')}
-$('eqs').oninput=function(e){var r=e.target;if(r.id=='ep'){EQ.pre=+r.value}else{EQ.g[+r.dataset.b]=+r.value;r.previousSibling.textContent=(+r.value>0?'+':'')+r.value}EQ.p='Свой';$('epre').value='Свой';applyEQ();saveEQ()};
-$('epre').onchange=function(){var v=PRE[this.value];EQ.p=this.value;if(v){EQ.g=v.slice();EQ.pre=0}drawEQ();applyEQ();saveEQ()};
-$('eon').onclick=function(){EQ.on=EQ.on?0:1;this.classList.toggle('on',!!EQ.on);applyEQ();saveEQ()};
-$('ers').onclick=function(){EQ.g=PRE['Нормально'].slice();EQ.pre=0;EQ.p='Нормально';drawEQ();applyEQ();saveEQ()};
+// ── панели: видео сверху (открыто сразу), плейлисты снизу; размер окна подгоняется через заголовок страницы
+var P={v:1,l:0},HH={m:176,v:306,l:300};
+function layout(){$('vid').classList.toggle('hid',!P.v);$('plp').classList.toggle('hid',!P.l);
+ $('aU').innerHTML=P.v?'▼':'▲';$('aD').innerHTML=P.l?'▲':'▼';$('bl').classList.toggle('on',!!P.l);
+ var h=HH.m+(P.v?HH.v:0)+(P.l?HH.l:0);document.title='__size:540,'+h;setTimeout(function(){document.title='Мои коллекции'},80)}
+$('aU').onclick=function(){P.v=!P.v;layout()};$('aD').onclick=$('bl').onclick=function(){P.l=!P.l;layout()};
 // ── списки и очередь
-var LISTS=[],cur=-1,Q=[],qi=-1,pending=null,playing=false,shuf=false,rep=0,vol=80,gen=0,fails=0;
+var LISTS=[],cur=-1,Q=[],qi=-1,eng='',YTready=false,AU=new Audio(),pending=null,playing=false,shuf=false,rep=0,vol=80,gen=0,fails=0,wd=null,ReadyQ=null;
 function allTracks(){var s={},o=[];LISTS.forEach(function(l){(l.songs||[]).forEach(function(t){if(!s[t.id]){s[t.id]=1;o.push(t)}})});return o}
 function listTracks(){return cur==-2?allTracks():((LISTS[cur]||{}).songs||[])}
 function yt(t){return (t.source||'').toLowerCase()=='youtube'&&t.external_id}
@@ -101,67 +73,64 @@ function drawPl(){$('pls').innerHTML='<option value="-2"'+(cur==-2?' selected':'
 function drawTr(){var a=listTracks(),c=Q[qi];$('tr').innerHTML=a.length?a.map(function(t,i){return '<div class="tk'+(yt(t)?'':' dis')+(c&&c.id==t.id?' on':'')+'" data-i="'+i+'"><span class="no">'+(i+1)+'</span><span class="n">'+esc(t.title||'Без названия')+'</span><small>'+esc(t.artist||'')+(yt(t)?'':' · не YouTube')+'</small></div>'}).join(''):'<div class="msg">В плейлисте пока нет песен</div>'}
 $('pls').onchange=function(){cur=+this.value;drawTr();snd('click')};
 $('tr').onclick=function(e){var t=e.target.closest('[data-i]');if(!t)return;var a=listTracks(),i=+t.dataset.i;if(!yt(a[i])){api('POST','/api/openurl',{url:a[i].url||''});return}setQueue(a,i)};
-// ── движок: yt-dlp-файл на этом компьютере -> Web Audio (эквалайзер работает); запасной путь без эквалайзера
+// ── движок: один источник за раз. Плеер YouTube (видео и звук вместе). Если YouTube не пустил, звук через yt-dlp на этом компьютере
+var YTERR={2:'неверный запрос',5:'ошибка плеера',100:'видео удалено или закрыто',101:'владелец запретил встраивание',150:'владелец запретил встраивание',153:'YouTube не принял адрес страницы'};
 function claim(){api('POST','/api/media',{action:'claim',who:'music'})}
 function title(t){return (t.artist?t.artist+' — ':'')+(t.title||'')}
 function say(x){$('tt').textContent=x;$('ti').classList.toggle('sc',x.length>34)}
 function kb(x){$('kb').textContent=x}
-function stopEl(){[AU,AP].forEach(function(a){try{a.pause();a.removeAttribute('src');a.load()}catch(e){}});if(blobU){URL.revokeObjectURL(blobU);blobU=''}}
-function start(t,g){say('Загружаю: '+title(t)+'…');kb('получаю звук…');
- window.ytAudioUrl(t.external_id,function(u,err){if(g!==gen)return;if(!u)return fail(t,g,err||'нет звука');
-  var local=u.indexOf('/api/music/file')>-1;
-  var plain=function(why){E=AP;useG=false;AP.src=u;AP.volume=vol/100;go(t,g,'прямой звук, эквалайзер недоступен'+(why?' ('+why+')':''))};
-  if(!local||!graph())return plain(local?'Web Audio не запустился':'');
-  fetch(u).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){if(g!==gen)return;blobU=URL.createObjectURL(b);E=AU;useG=true;AU.src=blobU;AU.volume=vol/100;try{AC.resume()}catch(e){}go(t,g,'Web Audio · '+Math.round(AC.sampleRate/1000)+' кГц')}).catch(function(){if(g===gen)plain('нет доступа к файлу')})})}
-function go(t,g,info){E.play().then(function(){if(g!==gen){E.pause();return}playing=true;fails=0;say(title(t));kb(info);ui();drawTr();loadVid()}).catch(function(){fail(t,g,'звук не загрузился')})}
+function killAll(){clearTimeout(wd);try{if(window._yp&&YTready)window._yp.stopVideo()}catch(e){}try{AU.pause();AU.removeAttribute('src');AU.load()}catch(e){}}
+function initYT(){if(window._yp||!(window.YT&&YT.Player))return;$('yt').innerHTML='<div id="ytp"></div>';
+ window._yp=new YT.Player('ytp',{width:'100%',height:'100%',host:'https://www.youtube.com',playerVars:{playsinline:1,controls:0,rel:0,origin:location.origin,modestbranding:1,disablekb:1},events:{
+  onReady:function(){YTready=true;window._yp.setVolume(vol);var f=ReadyQ;ReadyQ=null;if(f)f()},
+  onStateChange:function(e){if(eng!=='yt'){if(e.data==1||e.data==3){try{window._yp.stopVideo()}catch(x){}}return}
+   if(e.data==1){playing=true;fails=0;clearTimeout(wd);say(title(pending));kb('YouTube · видео и звук')}if(e.data==3)kb('буферизация…');if(e.data==2)playing=false;if(e.data==0)next(true);ui()},
+  onError:function(e){if(eng=='yt'&&pending)fallback(pending,gen,YTERR[e.data]||('ошибка '+e.data))}}})}
+window.onYouTubeIframeAPIReady=initYT;
+function loadYT(){if(window.ytLoadAPI)window.ytLoadAPI(function(f){if(f){if(pending&&eng=='yt')fallback(pending,gen,'нет связи с YouTube');return}initYT()});else{var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)}}
+function startYT(t,g){eng='yt';kb('подключаюсь к YouTube…');
+ var go=function(){if(g!==gen)return;window._yp.loadVideoById(t.external_id);try{window._yp.unMute()}catch(e){}window._yp.setVolume(vol);
+  wd=setTimeout(function(){if(g===gen&&!playing)fallback(t,g,'YouTube не отвечает')},9000)};
+ if(window._yp&&YTready)go();else{ReadyQ=go;if(!window._yp)loadYT()}}
+function fallback(t,g,why){if(g!==gen)return;clearTimeout(wd);try{if(window._yp&&YTready)window._yp.stopVideo()}catch(e){}startAudio(t,g,why)}
+function startAudio(t,g,why){eng='audio';say(why+' — получаю звук…');kb('только звук (yt-dlp)');
+ window.ytAudioUrl(t.external_id,function(u,err){if(g!==gen)return;if(!u)return fail(t,g,(why?why+'; ':'')+(err||'нет звука'));
+  AU.src=u;AU.volume=vol/100;AU.play().then(function(){if(g!==gen){AU.pause();return}playing=true;fails=0;say(title(t));ui()}).catch(function(){fail(t,g,'звук не загрузился')})})}
 function fail(t,g,msg){if(g!==gen)return;playing=false;fails++;say('Не удалось: '+(t.title||'')+' ('+msg+')');kb('ошибка');ui();if(fails<3)setTimeout(function(){if(g===gen)next(true)},4000)}
-function playTrack(t){if(!t||!yt(t))return;gen++;var g=gen;pending=t;playing=false;stopEl();claim();try{if(AC)AC.resume()}catch(e){}api('POST','/api/music/listen',{id:t.id});say(title(t));ui();drawTr();start(t,g)}
+AU.onended=function(){if(eng=='audio')next(true)};AU.onplay=function(){if(eng=='audio'){playing=true;ui()}};AU.onpause=function(){if(eng=='audio'&&!AU.ended){playing=false;ui()}};
+function playTrack(t){if(!t||!yt(t))return;gen++;var g=gen;pending=t;playing=false;eng='';killAll();claim();api('POST','/api/music/listen',{id:t.id});say('Загружаю: '+title(t)+'…');ui();drawTr();startYT(t,g)}
 function setQueue(l,i){fails=0;Q=l.slice();qi=i;playTrack(Q[qi])}
 function step(d){if(!Q.length)return;var n=qi,t=0;do{n=shuf&&Q.length>1?Math.floor(Math.random()*Q.length):(n+d+Q.length)%Q.length;t++}while(!yt(Q[n])&&t<=Q.length);if(yt(Q[n])){qi=n;playTrack(Q[qi])}}
 function next(auto){if(auto&&rep==2){playTrack(Q[qi]);return}if(auto&&rep==0&&!shuf&&qi==Q.length-1){playing=false;ui();return}step(1)}
-function toggle(){try{if(AC)AC.resume()}catch(e){}if(!Q.length){var a=listTracks(),i=a.findIndex(yt);if(i>-1)setQueue(a,i);return}if(!E.src){playTrack(Q[qi]);return}E.paused?E.play():E.pause()}
-function stop(){gen++;stopEl();playing=false;ui();if(window._yp&&YTok)try{window._yp.pauseVideo()}catch(e){}}
+function toggle(){if(!Q.length){var a=listTracks(),i=a.findIndex(yt);if(i>-1)setQueue(a,i);return}if(!eng){playTrack(Q[qi]);return}
+ if(eng=='audio'){AU.paused?AU.play():AU.pause()}else if(window._yp&&YTready){playing?window._yp.pauseVideo():window._yp.playVideo()}}
+function stop(){gen++;killAll();playing=false;eng='';ui()}
 function fmt(s){s=Math.max(0,Math.floor(s||0));return ('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2)}
+function pos(){try{if(eng=='audio')return[AU.currentTime,AU.duration||0];if(eng=='yt'&&window._yp&&YTready)return[window._yp.getCurrentTime(),window._yp.getDuration()]}catch(e){}return[0,0]}
 function ui(){$('bpl').innerHTML=GLYPH(playing?'pause':'play',18)}
 var seeking=false;
-setInterval(function(){var c=E.currentTime||0,d=E.duration||0;if(!isFinite(d))d=0;$('tc').textContent=(remain&&d?'-':'')+fmt(remain&&d?d-c:c);if(d&&!seeking)$('seek').value=Math.round(c/d*1000)},300);
+setInterval(function(){var p=pos(),c=p[0]||0,d=isFinite(p[1])?p[1]:0;$('tc').textContent=(remain&&d?'-':'')+fmt(remain&&d?d-c:c);if(d&&!seeking)$('seek').value=Math.round(c/d*1000)},500);
 $('seek').onmousedown=$('seek').ontouchstart=function(){seeking=true};
-$('seek').onchange=function(){var d=E.duration||0;if(d)E.currentTime=d*(+this.value)/1000;seeking=false};
+$('seek').onchange=function(){var p=pos(),s=p[1]*(+this.value)/1000;if(p[1]){if(eng=='audio')AU.currentTime=s;else if(window._yp)window._yp.seekTo(s,true)}seeking=false};
 $('tc').onclick=function(){remain=!remain};
-$('vol').oninput=function(){vol=+this.value;AU.volume=AP.volume=vol/100;if(window._yp&&YTok)try{window._yp.mute()}catch(e){}};
+function setVol(v){vol=v;AU.volume=v/100;if(window._yp&&YTready)try{window._yp.setVolume(v)}catch(e){}}
+$('vol').oninput=function(){setVol(+this.value)};
 $('bpl').onclick=toggle;$('bs').onclick=stop;$('bn').onclick=function(){step(1)};$('bp').onclick=function(){step(-1)};
 $('bsk').onclick=function(){skin=SK[(SK.indexOf(skin)+1)%SK.length];document.body.dataset.skin=skin;try{localStorage.setItem('amici_skin2',skin)}catch(e){}};
 $('bsh').onclick=function(){shuf=!shuf;this.classList.toggle('on',shuf)};$('brp').onclick=function(){rep=(rep+1)%3;this.classList.toggle('on',rep>0);this.innerHTML=rep==2?'&#8635;1':'&#8635;'};
-// ── видео-окно: ролик YouTube без звука идёт синхронно с нашим звуком; если не открылся, показываем большой спектр
-var YTok=0;
-function noVid(m){$('vid').classList.add('nov');$('vid').querySelector('.vh').textContent=m||'ВИЗУАЛИЗАЦИЯ'}
-function loadVid(){if(!P.v)return;var t=Q[qi];if(!t)return;$('vid').classList.remove('nov');$('vid').querySelector('.vh').textContent='ВИДЕО';
- if(window._yp&&YTok){try{window._yp.loadVideoById(t.external_id,E.currentTime||0);window._yp.mute()}catch(e){}return}
- if(window._yp||!window.ytLoadAPI)return;
- window.ytLoadAPI(function(f){if(f)return noVid('НЕТ СВЯЗИ С YOUTUBE · ВИЗУАЛИЗАЦИЯ');$('yt').innerHTML='<div id="ytp"></div>';
-  window._yp=new YT.Player('ytp',{width:'100%',height:'100%',videoId:t.external_id,playerVars:{playsinline:1,controls:0,rel:0,mute:1,disablekb:1,modestbranding:1,origin:location.origin},events:{
-   onReady:function(){YTok=1;window._yp.mute();loadVid()},onError:function(){noVid('ВИДЕО НЕДОСТУПНО · ВИЗУАЛИЗАЦИЯ')}}})})}
-setInterval(function(){if(!P.v||!YTok||!window._yp)return;try{window._yp.mute();var st=window._yp.getPlayerState();if(!playing){if(st==1)window._yp.pauseVideo();return}
- if(st!=1&&st!=3)window._yp.playVideo();var d=(window._yp.getCurrentTime()||0)-(E.currentTime||0);if(Math.abs(d)>.8)window._yp.seekTo(E.currentTime||0,true)}catch(e){}},1200);
-// ── визуализатор: спектр, осциллограф, выкл (клик по экрану переключает)
-var BN=24,bars=[],peaks=[],edges=[],fd=null,td=null;for(var i=0;i<BN;i++){bars.push(0);peaks.push(0)}
-function mkEdges(){edges=[];var nb=an.frequencyBinCount;for(var i=0;i<=BN;i++)edges.push(Math.min(nb-1,Math.max(i?edges[i-1]+1:1,Math.round(Math.pow(nb*.8,i/BN)))))}
-function draw(c,x){var W=c.width,H=c.height;x.clearRect(0,0,W,H);if(!an||!useG||vm==2||!playing&&vm==0&&!bars.some(function(b){return b>.02}))return;
- var lc=getComputedStyle(document.body).getPropertyValue('--lc')||'#2dff7a';
- if(vm==1){td=td||new Uint8Array(an.fftSize);an.getByteTimeDomainData(td);x.strokeStyle=lc;x.lineWidth=2;x.beginPath();for(var i=0;i<W;i++){var v=td[Math.floor(i/W*td.length)]/255;i?x.lineTo(i,v*H):x.moveTo(i,v*H)}x.stroke();return}
- fd=fd||new Uint8Array(an.frequencyBinCount);if(!edges.length)mkEdges();an.getByteFrequencyData(fd);
- var bw=W/BN,g=x.createLinearGradient(0,H,0,0);g.addColorStop(0,lc);g.addColorStop(.7,'#e8ff3a');g.addColorStop(1,'#ff4a3a');
- for(var i=0;i<BN;i++){var m=0;for(var k=edges[i];k<=edges[i+1];k++)if(fd[k]>m)m=fd[k];var v=playing?Math.pow(m/255,1.4):0;bars[i]=v>bars[i]?v:Math.max(0,bars[i]-.035);peaks[i]=bars[i]>peaks[i]?bars[i]:Math.max(0,peaks[i]-.012);
-  var h=Math.max(1,bars[i]*H);x.fillStyle=g;x.fillRect(i*bw+1,H-h,bw-2,h);x.fillStyle='#fff';x.fillRect(i*bw+1,H-peaks[i]*H-2,bw-2,2)}}
-setInterval(function(){draw($('vz'),$('vz').getContext('2d'));if(P.v&&$('vid').classList.contains('nov')){var b=$('vbig');b.width=b.clientWidth;b.height=b.clientHeight;draw(b,b.getContext('2d'))}},45);
-$('vz').onclick=function(){vm=(vm+1)%3;try{localStorage.setItem('amici_vm',vm)}catch(e){}};
+// ── бегущий спектр (украшение: звук идёт через YouTube, поэтому реальный спектр снять нельзя). Рисуется только когда играет
+var cv=$('vz'),cx=cv.getContext('2d'),bars=[],BN=24;for(var b=0;b<BN;b++)bars.push(0);
+setInterval(function(){if(!playing&&!bars.some(function(v){return v>.02}))return;var W=cv.width,H=cv.height,bw=W/BN;cx.clearRect(0,0,W,H);if(!vm)return;
+ var g=cx.createLinearGradient(0,H,0,0),c=getComputedStyle(document.body).getPropertyValue('--lc')||'#2dff7a';g.addColorStop(0,c);g.addColorStop(.7,'#e8ff3a');g.addColorStop(1,'#ff4a3a');cx.fillStyle=g;
+ for(var i=0;i<BN;i++){var t=playing?Math.random()*(.3+.7*Math.abs(Math.sin(Date.now()/700+i*.4))):0;bars[i]+=(t-bars[i])*.4;var h=Math.max(1,bars[i]*H);cx.fillRect(i*bw+1,H-h,bw-2,h)}},80);
+$('vz').onclick=function(){vm=vm?0:1;try{localStorage.setItem('amici_vm',vm)}catch(e){}};
 // ── мультимедийные клавиши и клавиатура (Z X C V B как в Winamp)
-var lastSeq=null;setInterval(function(){api('GET','/api/media').then(function(m){if(!m||m.seq==null)return;if(lastSeq===null){lastSeq=m.seq;return}if(m.seq!=lastSeq){lastSeq=m.seq;if(m.action=='claim'){if(m.who!='music'&&playing)stop()}else if(m.action=='play')toggle();else if(m.action=='next')step(1);else if(m.action=='prev')step(-1);else if(m.action=='stop')stop()}})},700);
+var lastSeq=null;setInterval(function(){api('GET','/api/media').then(function(m){if(!m||m.seq==null)return;if(lastSeq===null){lastSeq=m.seq;return}if(m.seq!=lastSeq){lastSeq=m.seq;if(m.action=='claim'){if(m.who!='music'&&playing)stop()}else if(m.action=='play')toggle();else if(m.action=='next')step(1);else if(m.action=='prev')step(-1);else if(m.action=='stop')stop()}})},800);
 document.addEventListener('keydown',function(e){if(/SELECT|INPUT/.test(e.target.tagName)&&e.code=='Space')return;var k=e.key.toLowerCase();
  if(e.code=='Space'||k=='x'||k=='c'){e.preventDefault();toggle()}else if(k=='b')step(1);else if(k=='z')step(-1);else if(k=='v')stop();
- else if(e.key=='ArrowRight'&&E.duration)E.currentTime=Math.min(E.duration,E.currentTime+5);else if(e.key=='ArrowLeft')E.currentTime=Math.max(0,E.currentTime-5);
- else if(e.key=='ArrowUp'||e.key=='ArrowDown'){if(e.target.tagName=='INPUT')return;vol=Math.max(0,Math.min(100,vol+(e.key=='ArrowUp'?5:-5)));$('vol').value=vol;AU.volume=AP.volume=vol/100}});
+ else if(e.key=='ArrowRight'||e.key=='ArrowLeft'){var p=pos();if(p[1]){var s=Math.max(0,Math.min(p[1],p[0]+(e.key=='ArrowRight'?5:-5)));if(eng=='audio')AU.currentTime=s;else if(window._yp)window._yp.seekTo(s,true)}}
+ else if((e.key=='ArrowUp'||e.key=='ArrowDown')&&e.target.tagName!='INPUT'){setVol(Math.max(0,Math.min(100,vol+(e.key=='ArrowUp'?5:-5))));$('vol').value=vol}});
 function init(){api('GET','/api/playlists').then(function(r){if(!r||!r.results){$('tr').innerHTML='<div class="msg">Войди в профиль Amici (меню → Настройки → Профиль), чтобы увидеть свои плейлисты</div>';return}
  LISTS=r.results;if(cur==-1)cur=LISTS.length?0:-2;drawPl();drawTr();if(!LISTS.length)$('tr').innerHTML='<div class="msg">У тебя пока нет плейлистов. Создай их на сайте или в приложении, и они появятся здесь.</div>'})}
-drawEQ();ui();layout();init();setInterval(function(){if(!playing&&!Q.length)init()},45000);
+ui();layout();loadYT();init();setInterval(function(){if(!playing&&!Q.length)init()},45000);
 </script><script src="/ui/ytplay.js"></script><script src="/ui/social.js"></script></body></html>

@@ -10,7 +10,7 @@ body.light .glass{background:linear-gradient(180deg,rgba(255,255,255,var(--gl,.1
 #me{display:flex;align-items:center;gap:8px}
 .pn{box-sizing:border-box;position:fixed;top:58px;padding:12px;font-size:13px;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 #lf{left:10px;width:430px}#lf.hid{transform:translateX(-404px)}
-#lf .bd{height:calc(100vh - 58px - 96px - 28px);max-height:none;overflow:hidden}#ff{width:100%;height:calc(100% - 34px);border:0;background:transparent;border-radius:14px}
+#lf{height:calc(100vh - 158px);min-height:300px}#lf .bd{max-height:none;overflow:visible}#lh{height:24px;margin-bottom:10px;padding-right:30px}
 #rf{right:10px;width:220px}#rf.hid{transform:translateX(194px)}
 .tab{position:absolute;top:10px;width:26px;text-align:center;font-size:20px;opacity:.9;cursor:pointer}
 #lf .tab{right:0}#rf .tab{left:0}
@@ -38,7 +38,7 @@ body.light .glass{background:linear-gradient(180deg,rgba(255,255,255,var(--gl,.1
 </style></head><body>
 <div id="wp"></div>
 <div id="top" class="glass"><b style="font-weight:500">Amici</b><span id="me"></span><span id="st" title="Быстрые настройки"><span id="si"></span><b id="clk"></b></span></div>
-<div id="lf" class="pn glass hid"><span class="tab" id="lt">›</span></div>
+<div id="lf" class="pn glass hid"><span class="tab" id="lt">›</span><div class="bd"><div class="ph" id="lh">Лента</div></div></div>
 <div id="rf" class="pn glass hid"><span class="tab" id="rt">‹</span><div class="bd"><div class="ph" id="rh">Друзья <b id="fc">0</b></div><div id="fl"></div></div></div>
 <div id="sk"></div>
 <div id="hint">Двойной клик по столу создаёт стикер</div>
@@ -67,8 +67,8 @@ function net(){api('GET','/api/me').then(function(r){
   $('fl').innerHTML=a.map(function(x,i){return '<div class="fr" data-id="'+x.id+'">'+avatar(x.avatar_url,x.username||x.name,30,i)+'<span class="n">'+esc(x.username||x.name||'друг')+'</span><span class="dot" style="background:'+(x.is_online?'#29c47a':'#9aa0ac')+'"></span><button class="cb" data-chat="'+x.id+'" title="Написать">'+ICON('chat',22)+'</button></div>'}).join('')||'<div class="it">Друзей пока нет</div>'})})}
 function pan(id,t,a,b){var el=$(id);el.addEventListener('click',function(e){if(el.classList.contains('hid')||e.target.closest('.ph,.tab')){el.classList.toggle('hid');$(t).textContent=el.classList.contains('hid')?a:b}})}
 pan('rf','rt','‹','›');
-function fp(r){$('lt').textContent=r&&r.open?'‹':'›'}
-$('lf').addEventListener('click',function(){snd('click');api('POST','/api/feedpanel',{action:'toggle'}).then(fp)});
+function fp(r){var o=!!(r&&r.open);$('lf').classList.toggle('hid',!o);$('lt').textContent=o?'‹':'›'}
+$('lf').addEventListener('click',function(e){var el=$('lf');if(!el.classList.contains('hid')&&!e.target.closest('.ph,.tab'))return;snd('click');api('POST','/api/feedpanel',{action:'toggle'}).then(fp)});
 function fps(){api('GET','/api/feedpanel').then(fp)}fps();setInterval(fps,3000);
 $('fl').addEventListener('click',function(e){var c=e.target.closest('[data-chat]');if(c){api('POST','/api/window',{page:'chat.html',user:+c.dataset.chat});return}
  var r=e.target.closest('[data-id]');if(r)api('POST','/api/window',{page:'user.html',id:+r.dataset.id})});

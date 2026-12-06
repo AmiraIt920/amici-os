@@ -115,23 +115,41 @@ POPUPS = [
 ]
 
 class FeedPanel:
-    """Лента слева на рабочем столе: страница открывается с адреса сайта, поэтому клипы YouTube играют прямо в постах, как в вебе."""
-    W = 440
+    """Лента слева: панель на столе (как «Друзья» справа). Сама рамка рисуется в desktop.html и выезжает оттуда,
+    а внутрь неё ставится окно с лентой: страница открывается с адреса сайта, поэтому клипы YouTube играют прямо в постах."""
+    PX, PY, PW, PADI, HEAD, RES = 10, TOP_H + 6, 430, 12, 34, 100   # совпадает с #lf в desktop.html
+    W = PW - 2 * PADI
 
     def __init__(self):
         self.win = None
         self.geo = None
+        self.timer = None
         self.api = "http://127.0.0.1:8765/api/feedpanel"
         GLib.timeout_add(300, self.poll)
+
+    def height(self, g):
+        return max(300, g.height - self.PY - self.RES) - 2 * self.PADI - self.HEAD
+
+    def pos(self, g):
+        return g.x + self.PX + self.PADI, g.y + self.PY + self.PADI + self.HEAD
 
     def place(self, g):
         self.geo = g
         if self.win is not None:
-            self.win.move(g.x + 44, g.y + TOP_H + 6)
+            self.win.move(*self.pos(g))
             self.win.resize(self.W, self.height(g))
+            self.shape()
 
-    def height(self, g):
-        return max(300, g.height - TOP_H - 6 - (DOCK_H if STATE["mode"] != "auto" else 12) - 12)
+    def shape(self):
+        # скруглённые углы, как у панели
+        try:
+            gw = self.win.get_window()
+            if cairo and gw is not None:
+                reg = cairo.Region()
+                rrect(reg, 0, 0, self.W, self.height(self.geo), 16)
+                gw.shape_combine_region(reg, 0, 0)
+        except Exception:
+            pass
 
     def build(self):
         g = self.geo
@@ -157,7 +175,21 @@ class FeedPanel:
             view.load_uri(BASE + "feed.html?embed=1")
         view.set_size_request(self.W, h)
         win.add(view)
+        win.connect("map-event", lambda *_a: self.shape())
         self.win = win
+
+    def show(self):
+        self.timer = None
+        try:
+            if self.win is None:
+                self.build()
+            self.win.show_all()
+            self.win.move(*self.pos(self.geo))
+            self.win.set_keep_below(True)
+            self.shape()
+        except Exception:
+            pass
+        return False
 
     def poll(self):
         if self.geo is None:
@@ -166,17 +198,15 @@ class FeedPanel:
             want = json.loads(urllib.request.urlopen(self.api, timeout=0.5).read()).get("open", False)
         except Exception:
             return True
-        if want and (self.win is None or not self.win.get_visible()):
-            try:
-                if self.win is None:
-                    self.build()
-                self.win.show_all()
-                self.win.move(self.geo.x + 44, self.geo.y + TOP_H + 6)
-                self.win.set_keep_below(True)
-            except Exception:
-                pass
-        elif not want and self.win is not None and self.win.get_visible():
-            self.win.hide()
+        shown = self.win is not None and self.win.get_visible()
+        if want and not shown and not self.timer:
+            self.timer = GLib.timeout_add(450, self.show)   # ждём, пока рамка на столе выедет
+        elif not want:
+            if self.timer:
+                GLib.source_remove(self.timer)
+                self.timer = None
+            if shown:
+                self.win.hide()
         return True
 
 

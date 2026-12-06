@@ -60,7 +60,7 @@ APPS = {
     "displays": [OPEN, "settings.html?tab=displays", "Настройки Amici", "900", "620"],
     "chat": [OPEN, "chat.html", "Чаты Amici", "900", "600"],
     "feed": [OPEN, "feed.html", "Лента Amici", "620", "760"],
-    "music": [OPEN, "music.html", "Мои коллекции", "980", "640"],
+    "music": [OPEN, "music.html", "Мои коллекции", "540", "180"],
     "store": [OPEN, "store.html", "Магазин Amici", "920", "640"],
     "login": [OPEN, "login.html", "Профиль Amici", "560", "440"],
     "settings": [OPEN, "settings.html", "Настройки Amici", "900", "620"],
@@ -1242,6 +1242,7 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", AUD_MIME.get(f.suffix, "application/octet-stream"))
         self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(end - start + 1))
         if code == 206:
             self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))

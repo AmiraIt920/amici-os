@@ -109,7 +109,19 @@ if page in SPOOF_PAGES:
 else:
     view.load_uri(url)
 # страница просит закрыть окно, поставив заголовок __close__
-view.connect("notify::title", lambda v, _p: Gtk.main_quit() if v.get_title() == "__close__" else None)
+def on_title(v, _p):
+    t = v.get_title() or ""
+    if t == "__close__":
+        Gtk.main_quit()
+    elif t.startswith("__size:"):
+        try:
+            a, b = t[7:].split(",")
+            win.resize(int(a), int(b))
+        except Exception:
+            pass
+
+
+view.connect("notify::title", on_title)
 win.add(view)
 win.show_all()
 Gtk.main()

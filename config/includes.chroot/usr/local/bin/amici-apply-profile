@@ -16,7 +16,7 @@ def run(*a):
 def xf(*a):
     return run("xfconf-query", *a)
 
-dark = s.get("theme", "dark") == "dark"
+dark = s.get("theme", "light") == "dark"
 xf("-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "Adwaita-dark" if dark else "Adwaita")
 idx = s.get("wallpaper_local")
 idx = s.get("wallpaper", 0) if idx is None else idx

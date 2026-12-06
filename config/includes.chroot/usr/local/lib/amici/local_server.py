@@ -10,6 +10,10 @@ try:
     import kbd
 except Exception:  # без модуля раскладки остальное продолжает работать
     kbd = None
+try:
+    import power
+except Exception:
+    power = None
 
 PORT = 8765
 UI = Path("/usr/share/amici/ui")
@@ -181,6 +185,24 @@ def sh(cmd, t=1200):
     return r.returncode, (r.stdout + r.stderr)
 
 
+def audio_env():
+    """Окружение для pactl/wpctl: сервер мог стартовать без переменных сессии, поэтому задаём их явно."""
+    e = dict(ENV_C)
+    rd = e.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+    e["XDG_RUNTIME_DIR"] = rd
+    e.setdefault("PULSE_SERVER", "unix:%s/pulse/native" % rd)
+    e.setdefault("DBUS_SESSION_BUS_ADDRESS", "unix:path=%s/bus" % rd)
+    return e
+
+
+def arun(cmd, t=8):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, env=audio_env())
+        return r.returncode, r.stdout + r.stderr
+    except Exception as e:
+        return 1, str(e)
+
+
 def run(cmd, t=8, inp=None):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, input=inp, env=ENV_C)
@@ -210,7 +232,7 @@ def wifi_list():
 
 
 def get_volume():
-    c, o = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+    c, o = arun(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
     if c == 0 and "Volume" in o:
         return {"ok": True, "volume": round(float(o.split()[1]) * 100), "muted": "MUTED" in o}
     c, o = run(["amixer", "sget", "Master"])
@@ -222,12 +244,12 @@ def get_volume():
 
 def set_volume(v=None, mute=False):
     if mute:
-        c, _ = run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+        c, _ = arun(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
         if c != 0:
             run(["amixer", "sset", "Master", "toggle"])
     else:
         v = max(0, min(100, int(v)))
-        c, _ = run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "%.2f" % (v / 100)])
+        c, _ = arun(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "%.2f" % (v / 100)])
         if c != 0:
             run(["amixer", "sset", "Master", "%d%%" % v])
     return get_volume()
@@ -345,23 +367,68 @@ def play_sound(name):
 
 # ───────────────────────── звук: устройства вывода ─────────────────────────
 def pactl_json(*args):
-    c, o = run(["pactl", "-f", "json"] + list(args))
+    c, o = arun(["pactl", "--format=json"] + list(args))
+    if c != 0:
+        c, o = arun(["pactl", "-f", "json"] + list(args))
     try:
         return json.loads(o) if c == 0 else []
     except ValueError:
         return []
 
 
-def sinks():
-    default = run(["pactl", "get-default-sink"])[1].strip()
+# ── запасной способ: напрямую через PipeWire (pw-dump), если pactl ничего не отдаёт
+def pw_dump():
+    c, o = arun(["pw-dump"], 10)
+    try:
+        return json.loads(o) if c == 0 else []
+    except ValueError:
+        return []
+
+
+def pw_sinks():
+    objs = pw_dump()
+    default = ""
+    for ob in objs:
+        if ob.get("type") == "PipeWire:Interface:Metadata" and (ob.get("props") or {}).get("metadata.name") == "default":
+            for m in ob.get("metadata") or []:
+                if m.get("key") == "default.audio.sink":
+                    v = m.get("value")
+                    default = (v.get("name") if isinstance(v, dict) else "") or default
     out = []
-    for s in pactl_json("list", "sinks"):
-        ports = s.get("ports") or []
-        text = ((s.get("name") or "") + " " + " ".join((p.get("name", "") + " " + p.get("description", "")) for p in ports)).lower()
-        avail = (not ports) or any(p.get("availability") != "not available" for p in ports)
-        out.append({"name": s.get("name"), "desc": s.get("description") or s.get("name"), "hdmi": "hdmi" in text,
-                    "available": avail, "default": s.get("name") == default})
+    for ob in objs:
+        pr = (ob.get("info") or {}).get("props") or {}
+        if ob.get("type") == "PipeWire:Interface:Node" and pr.get("media.class") == "Audio/Sink":
+            name = pr.get("node.name", "")
+            text = (name + " " + str(pr.get("device.profile.name", "")) + " " + str(pr.get("node.nick", ""))).lower()
+            out.append({"name": name, "desc": pr.get("node.description") or name, "hdmi": "hdmi" in text, "available": False,   # PipeWire не сообщает, подключён ли телевизор: решает сигнал «видео по HDMI»
+                        "default": name == default, "id": ob.get("id")})
     return out
+
+
+def pw_cards():
+    out = []
+    for ob in pw_dump():
+        pr = (ob.get("info") or {}).get("props") or {}
+        if ob.get("type") == "PipeWire:Interface:Device" and pr.get("media.class") == "Audio/Device":
+            params = (ob.get("info") or {}).get("params") or {}
+            profs = [{"name": q.get("name", ""), "index": q.get("index"), "priority": q.get("priority", 0),
+                      "available": q.get("available", "unknown") != "no"} for q in params.get("EnumProfile") or []]
+            cur = (params.get("Profile") or [{}])[0]
+            active = next((q["name"] for q in profs if q["index"] == cur.get("index")), cur.get("name", ""))
+            out.append({"id": ob.get("id"), "name": pr.get("device.name", str(ob.get("id"))), "active": active, "profs": profs})
+    return out
+
+
+def sinks():
+    default = arun(["pactl", "get-default-sink"])[1].strip()
+    out = []
+    for sk in pactl_json("list", "sinks"):
+        ports = sk.get("ports") or []
+        text = ((sk.get("name") or "") + " " + " ".join((p.get("name", "") + " " + p.get("description", "")) for p in ports)).lower()
+        avail = (not ports) or any(p.get("availability") != "not available" for p in ports)
+        out.append({"name": sk.get("name"), "desc": sk.get("description") or sk.get("name"), "hdmi": "hdmi" in text,
+                    "available": avail, "default": sk.get("name") == default})
+    return out or pw_sinks()
 
 
 AUDIO = {"hdmi": "", "retry": 0, "manual": ""}
@@ -376,14 +443,21 @@ def alog(msg):
 
 
 def set_sink(name, manual=False):
-    if name not in [x["name"] for x in sinks()]:
+    item = next((x for x in sinks() if x["name"] == name), None)
+    if not item:
         return False
-    run(["pactl", "set-default-sink", name])
-    run(["pactl", "set-sink-mute", name, "0"])
-    for line in run(["pactl", "list", "short", "sink-inputs"])[1].splitlines():
+    if item.get("id") is not None:
+        arun(["wpctl", "set-default", str(item["id"])])
+        arun(["wpctl", "set-mute", str(item["id"]), "0"])
+        if manual:
+            AUDIO["manual"] = name
+        return True
+    arun(["pactl", "set-default-sink", name])
+    arun(["pactl", "set-sink-mute", name, "0"])
+    for line in arun(["pactl", "list", "short", "sink-inputs"])[1].splitlines():
         sid = line.split("\t")[0]
         if sid.isdigit():
-            run(["pactl", "move-sink-input", sid, name])
+            arun(["pactl", "move-sink-input", sid, name])
     if manual:
         AUDIO["manual"] = name
     return True
@@ -396,7 +470,20 @@ def card_profiles():
         if isinstance(profs, dict):
             profs = [dict(v, name=k) for k, v in profs.items()]
         out.append((card.get("name"), card.get("active_profile") or "", profs))
-    return out
+    if out:
+        return out
+    return [(c["name"], c["active"], [dict(q, available=q["available"]) for q in c["profs"]], c["id"]) for c in pw_cards()]
+
+
+def switch_profile(card, profs, pname, cid=None):
+    if cid is not None:
+        idx = next((q.get("index") for q in profs if q["name"] == pname), None)
+        if idx is not None:
+            c, _o = arun(["wpctl", "set-profile", str(cid), str(idx)])
+            if c != 0:
+                arun(["pw-cli", "set-param", str(cid), "Profile", "{ index: %d, save: true }" % idx])
+        return
+    arun(["pactl", "set-card-profile", card, pname])
 
 
 def _avail(p):
@@ -415,7 +502,9 @@ def is_analog_profile(n):
 
 def set_card_audio(hdmi_wanted, video_hdmi):
     """Включает у звуковой карты профиль с HDMI (или возвращает аналоговый, когда телевизор отключён)."""
-    for card, active, profs in card_profiles():
+    for entry in card_profiles():
+        card, active, profs = entry[0], entry[1], entry[2]
+        cid = entry[3] if len(entry) > 3 else None
         if hdmi_wanted:
             cand = [p for p in profs if is_hdmi_profile(p["name"])]
             ok = [p for p in cand if _avail(p)]
@@ -424,13 +513,13 @@ def set_card_audio(hdmi_wanted, video_hdmi):
                 continue
             pick = max(pool, key=lambda p: p.get("priority", 0))
             alog("профиль карты %s: %s -> %s" % (card, active, pick["name"]))
-            run(["pactl", "set-card-profile", card, pick["name"]])
+            switch_profile(card, profs, pick["name"], cid)
         elif active and is_hdmi_profile(active) and not is_analog_profile(active):
             an = [p for p in profs if is_analog_profile(p["name"]) and _avail(p)]
             if an:
                 pick = max(an, key=lambda p: p.get("priority", 0))
                 alog("профиль карты %s: %s -> %s (телевизор отключён)" % (card, active, pick["name"]))
-                run(["pactl", "set-card-profile", card, pick["name"]])
+                switch_profile(card, profs, pick["name"], cid)
 
 
 def audio_step():
@@ -908,6 +997,20 @@ def kbd_current():
         return {"current": "", "layouts": []}
 
 
+def power_loop():
+    n = 0
+    while True:
+        try:
+            if power:
+                if n % 6 == 0:  # раз в минуту подтверждаем таймеры экрана (на случай, если их кто-то сбросил)
+                    power.apply()
+                power.suspend_step(bool(DISP.get("hdmi")))
+        except Exception:
+            pass
+        n += 1
+        time.sleep(10)
+
+
 def hw_loop():
     while True:
         for fn in (display_step, audio_step):
@@ -944,6 +1047,52 @@ def yt_stream(vid):
     return {"ok": False, "detail": err}
 
 
+AUD_DIR = Path("/tmp/amici-audio")
+AUD_LOCKS = {}
+AUD_MIME = {".m4a": "audio/mp4", ".mp4": "audio/mp4", ".webm": "audio/webm", ".opus": "audio/ogg", ".ogg": "audio/ogg", ".mp3": "audio/mpeg"}
+
+
+def yt_file(vid, download=True):
+    """Скачивает звук песни целиком (yt-dlp на этом компьютере) и держит копию: так трек не обрывается и по нему можно перематывать."""
+    vid = re.sub(r"[^A-Za-z0-9_-]", "", vid or "")[:20]
+    if len(vid) < 6:
+        return None, "неверный id"
+    AUD_DIR.mkdir(parents=True, exist_ok=True)
+
+    def found():
+        for f in AUD_DIR.glob(vid + ".*"):
+            if f.suffix not in (".part", ".ytdl", ".temp") and f.stat().st_size > 10000:
+                return f
+        return None
+    f = found()
+    if f or not download:
+        return f, "" if f else "нет файла"
+    lock = AUD_LOCKS.setdefault(vid, threading.Lock())
+    with lock:
+        f = found()
+        if f:
+            return f, ""
+        exe = "/usr/local/bin/yt-dlp" if os.path.exists("/usr/local/bin/yt-dlp") else "yt-dlp"
+        try:
+            r = subprocess.run([exe, "-f", "bestaudio[ext=m4a]/bestaudio", "-o", str(AUD_DIR / "%(id)s.%(ext)s"), "--no-playlist",
+                                "--no-warnings", "--http-chunk-size", "10M", "https://www.youtube.com/watch?v=" + vid],
+                               capture_output=True, text=True, timeout=180, env=ENV_C)
+        except FileNotFoundError:
+            return None, "yt-dlp не установлен"
+        except subprocess.TimeoutExpired:
+            return None, "YouTube слишком медленно отдаёт трек"
+        f = found()
+        if f:
+            old = sorted(AUD_DIR.glob("*.*"), key=lambda x: x.stat().st_mtime)
+            for x in old[:-40]:
+                try:
+                    x.unlink()
+                except OSError:
+                    pass
+            return f, ""
+        return None, (r.stderr.strip().splitlines() or ["ошибка yt-dlp"])[-1][:200]
+
+
 def diag():
     out = {}
     for name, cmd in (("route", ["ip", "route", "show", "default"]), ("nmcli_dev", ["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "dev"]),
@@ -952,7 +1101,11 @@ def diag():
         out[name] = run(cmd, 6)[1].strip()[-400:]
     out["net"] = get_net(); out["battery"] = get_battery()
     out["audio_sinks"] = [dict(name=x["name"], hdmi=x["hdmi"], available=x["available"], default=x["default"]) for x in sinks()]
-    out["audio_cards"] = [dict(card=c, active=a, profiles=[(p["name"], p.get("available"), p.get("priority")) for p in ps if "hdmi" in p["name"].lower() or "analog" in p["name"].lower()]) for c, a, ps in card_profiles()]
+    out["audio_cards"] = [dict(card=e[0], active=e[1], profiles=[(p["name"], p.get("available"), p.get("priority")) for p in e[2] if "hdmi" in p["name"].lower() or "analog" in p["name"].lower()]) for e in card_profiles()]
+    out["audio_env"] = {k: audio_env().get(k) for k in ("XDG_RUNTIME_DIR", "PULSE_SERVER", "DBUS_SESSION_BUS_ADDRESS")}
+    out["pactl_info"] = arun(["pactl", "info"])[1].strip()[:300]
+    out["wpctl_status"] = arun(["wpctl", "status"])[1].strip()[:500]
+    out["pw_dump_bytes"] = len(arun(["pw-dump"], 10)[1])
     out["audio_state"] = dict(AUDIO, video_hdmi=DISP.get("hdmi"))
     try:
         out["audio_log"] = open("/tmp/amici-audio.log").read()[-800:]
@@ -1013,6 +1166,43 @@ def time_action(b):
     return dict(time_info(), ok=c == 0, detail="" if c == 0 else o.strip()[-200:])
 
 
+def power_info():
+    if not power:
+        return {"ok": False}
+    c = power.cfg()
+    c["lid"] = power.lid_current()
+    c["idle_ok"] = power.idle_ms() is not None
+    c["ok"] = True
+    return c
+
+
+def power_save(b):
+    if not power:
+        return {"ok": False}
+    old = power.cfg()
+    new = dict(old)
+    if to_int(b.get("screen_off"), -1) in power.SCREEN:
+        new["screen_off"] = to_int(b["screen_off"])
+    if to_int(b.get("suspend"), -1) in power.SUSPEND:
+        new["suspend"] = to_int(b["suspend"])
+    err = ""
+    if b.get("lid") in ("suspend", "ignore"):
+        new["lid"] = b["lid"]
+        if b["lid"] != power.lid_current():
+            c, o = sh(["sudo", "-n", "/usr/local/sbin/amici-power", "lid", b["lid"]], 30)
+            if c != 0:
+                err = "не удалось изменить действие крышки: %s" % o.strip()[-120:]
+                new["lid"] = old["lid"]
+    pr = profile_get()
+    pr["power"] = {k: new[k] for k in ("screen_off", "suspend", "lid")}
+    CFG.mkdir(parents=True, exist_ok=True)
+    PROFILE.write_text(json.dumps(pr, ensure_ascii=False))
+    power.apply(new)
+    r = power_info()
+    r["detail"] = err
+    return r
+
+
 def to_int(v, d=0):
     try:
         return int(v)
@@ -1031,6 +1221,43 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(raw)
+
+    def send_file(self, f):
+        size = f.stat().st_size
+        start, end, code = 0, size - 1, 200
+        rng = self.headers.get("Range", "")
+        if rng.startswith("bytes="):
+            a, _, b = rng[6:].partition("-")
+            try:
+                start = int(a) if a else max(0, size - int(b))
+                end = min(size - 1, int(b)) if (a and b) else size - 1
+                code = 206
+            except ValueError:
+                start, end, code = 0, size - 1, 200
+        if start > end or start >= size:
+            self.send_response(416)
+            self.send_header("Content-Range", "bytes */%d" % size)
+            self.end_headers()
+            return
+        self.send_response(code)
+        self.send_header("Content-Type", AUD_MIME.get(f.suffix, "application/octet-stream"))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        if code == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.end_headers()
+        try:
+            with open(f, "rb") as fh:
+                fh.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    chunk = fh.read(min(65536, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def host_ok(self):
         return self.headers.get("Host", "") in ("127.0.0.1:%d" % PORT, "localhost:%d" % PORT)
@@ -1139,10 +1366,20 @@ class H(BaseHTTPRequestHandler):
             vid = re.sub(r"[^A-Za-z0-9_-]", "", q.get("video_id", ""))[:20]
             c, d = remote("GET", "/music/audio-url/?video_id=" + quote(vid), timeout=45)
             return self.send(200 if c == 200 else (c or 502), d)
+        if p == "/api/music/prepare":
+            f, err = yt_file(q.get("video_id", ""))
+            return self.send(200, {"ok": bool(f), "detail": err})
+        if p == "/api/music/file":
+            f, err = yt_file(q.get("video_id", ""))
+            if not f:
+                return self.send(404, {"detail": err})
+            return self.send_file(f)
         if p == "/api/music/stream":
             return self.send(200, yt_stream(q.get("video_id", "")))
         if p == "/api/time":
             return self.send(200, time_info(q.get("zones") == "1"))
+        if p == "/api/powercfg":
+            return self.send(200, power_info())
         if p == "/api/diag":
             return self.send(200, diag())
         if p == "/api/media":
@@ -1185,7 +1422,7 @@ class H(BaseHTTPRequestHandler):
         CFG.mkdir(parents=True, exist_ok=True)
         if p == "/api/profile":
             old = profile_get()
-            for k in ("keyboard", "clock24", "clock_date"):  # служебные поля не затираем окнами, которые о них не знают
+            for k in ("keyboard", "clock24", "clock_date", "power"):  # служебные поля не затираем окнами, которые о них не знают
                 if k not in b and k in old:
                     b[k] = old[k]
             PROFILE.write_text(json.dumps(b, ensure_ascii=False))
@@ -1226,14 +1463,14 @@ class H(BaseHTTPRequestHandler):
                 if c == 200 and d.get("data"):
                     merged = dict(d["data"])
                     # обои, выбранные на этом компьютере, и раскладка остаются только здесь
-                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide"):
+                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power"):
                         if local.get(k) is not None:
                             merged[k] = local[k]
                     PROFILE.write_text(json.dumps(merged, ensure_ascii=False))
                     apply_profile()
                     return self.send(200, {"ok": True, "data": merged})
                 return self.send(200, {"ok": False, "detail": "на сервере профиля пока нет"})
-            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide")}
+            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power")}
             c, d = remote("PUT", "/users/me/os-profile/", {"data": payload})
             return self.send(200, {"ok": c == 200, "detail": d.get("detail", "")})
         if p == "/api/menu":
@@ -1309,6 +1546,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if p == "/api/time":
             return self.send(200, time_action(b))
+        if p == "/api/powercfg":
+            return self.send(200, power_save(b))
         if p == "/api/kbd":
             if not kbd:
                 return self.send(200, {"ok": False})
@@ -1432,7 +1671,7 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    for fn in (hw_loop, status_loop):
+    for fn in (hw_loop, status_loop, power_loop):
         threading.Thread(target=fn, daemon=True).start()
     import socket
 

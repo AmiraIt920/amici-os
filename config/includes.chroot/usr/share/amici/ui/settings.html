@@ -29,7 +29,7 @@ select.t,input.t{margin-bottom:0}
 <div class="app"><div class="nv" id="nv"></div><div class="main card" id="c"></div></div>
 <script>
 var $=function(i){return document.getElementById(i)};
-var NAV=[['look','Оформление','palette'],['sound','Звук','volume'],['displays','Экраны','display'],['net','Сеть','wifi'],['bluetooth','Bluetooth','bluetooth'],['keyboard','Клавиатура','keyboard'],['datetime','Дата и время','clock'],['printers','Принтеры','printer'],['drivers','Драйверы','drivers'],['updates','Обновления','update'],['profile','Профиль','user'],['about','О системе','info']];
+var NAV=[['look','Оформление','palette'],['sound','Звук','volume'],['displays','Экраны','display'],['net','Сеть','wifi'],['bluetooth','Bluetooth','bluetooth'],['power','Электропитание','battery'],['keyboard','Клавиатура','keyboard'],['datetime','Дата и время','clock'],['printers','Принтеры','printer'],['drivers','Драйверы','drivers'],['updates','Обновления','update'],['profile','Профиль','user'],['about','О системе','info']];
 var tab=(location.search.match(/tab=(\w+)/)||[])[1]||'look',TM=null;
 function stopT(){if(TM){clearInterval(TM);TM=null}}
 function every(fn,ms){stopT();TM=setInterval(fn,ms)}
@@ -86,6 +86,16 @@ keyboard:function(){stopT();api('GET','/api/kbd').then(function(k){var h='<h2>К
  function save(l,t){api('POST','/api/kbd',{layouts:l,toggle:t}).then(function(){sec.keyboard()})}
  $('ka').onclick=function(){if(k.layouts.length>=4)return;save(k.layouts.concat([$('ks').value]),k.toggle)};
  window.kbSave=save;window.kbK=k})},
+power:function(){stopT();var SC=[1,2,5,10,15,30,60,0],SU=[0,15,30,60,120];
+ function lab(m,never){return m==0?never:(m>=60?(m/60)+' ч':m+' мин')}
+ api('GET','/api/powercfg').then(function(c){if(!c.ok){$('c').innerHTML='<h2>Электропитание</h2><div class="it2">Управление питанием недоступно.</div>';return}
+  var h='<h2>Электропитание</h2><div class="it2"><div class="m"><b style="font-weight:500">Экран гаснет: '+lab(c.screen_off,'никогда')+'</b><small>Компьютер засыпает: '+lab(c.suspend,'никогда')+'</small></div><button class="btn pri" data-pw="never">Не выключаться никогда</button></div>'
+  +'<div class="sec">Выключать экран через</div>'+SC.map(function(m){return chip(lab(m,'Никогда'),'data-pw="screen_off:'+m+'"',c.screen_off==m)}).join('')
+  +'<div class="sec">Переводить компьютер в спящий режим через</div>'+SU.map(function(m){return chip(lab(m,'Никогда'),'data-pw="suspend:'+m+'"',c.suspend==m)}).join('')
+  +(c.idle_ok?'<div class="hint">Пока играет музыка или видео, а также при подключённом телевизоре компьютер не засыпает.</div>':'<div class="hint">Автоматический сон недоступен: не найден xprintidle (есть в новом образе).</div>')
+  +'<div class="sec">Когда крышка ноутбука закрыта</div>'+chip('Спящий режим','data-pw="lid:suspend"',c.lid=='suspend')+chip('Ничего не делать (например, при работе с телевизором)','data-pw="lid:ignore"',c.lid=='ignore')
+  +'<div id="pwm" class="hint"></div>';
+  $('c').innerHTML=h})},
 datetime:function(){stopT();var Z=null,CK=null;
  function pad(n){return ('0'+n).slice(-2)}
  function draw(){if(tab!='datetime'||!CK)return;var t=new Date((CK.epoch+CK.offset+(Date.now()-CK.at)/1000)*1000);var big=$('bt');if(big)big.textContent=pad(t.getUTCHours())+':'+pad(t.getUTCMinutes())+':'+pad(t.getUTCSeconds());var dd=$('bd');if(dd)dd.textContent=t.getUTCDate()+'.'+pad(t.getUTCMonth()+1)+'.'+t.getUTCFullYear()}
@@ -137,6 +147,7 @@ document.addEventListener('click',function(e){var t=e.target.closest('[data-t]')
  var dk=e.target.closest('[data-dk]');if(dk){upd(function(p){p.dock_hide=dk.dataset.dk;return p}).then(sec.look);return}
  var g=e.target.closest('[data-gl]');if(g){upd(function(p){p.gloss=+g.dataset.gl;return p}).then(sec.look);return}
  var ts=e.target.closest('[data-test]');if(ts){api('POST','/api/sound',{name:ts.dataset.test});return}
+ var pwb=e.target.closest('[data-pw]');if(pwb){var v=pwb.dataset.pw,body={};if(v=='never'){body={screen_off:0,suspend:0}}else{var kv=v.split(':');body[kv[0]]=kv[1]==='suspend'||kv[1]==='ignore'?kv[1]:+kv[1]}api('POST','/api/powercfg',body).then(function(r){sec.power();if(r.detail)setTimeout(function(){var m=$('pwm');if(m)m.textContent=r.detail},300)});return}
  var dm=e.target.closest('[data-dm]');if(dm){window.dmCh(dm.dataset.dm);return}
  var ba=e.target.closest('[data-ba]');if(ba){var a=ba.dataset.ba;api('POST','/api/bt/action',{action:a,mac:ba.dataset.m}).then(function(){if(a=='pair'){var e2=$('bj');if(e2)e2.textContent='Соединяюсь…';window.btJob()}else sec.bluetooth()});return}
  var kr=e.target.closest('[data-kr]');if(kr){window.kbSave(window.kbK.layouts.filter(function(c){return c!=kr.dataset.kr}),window.kbK.toggle);return}

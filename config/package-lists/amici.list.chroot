@@ -117,3 +117,4 @@ avahi-daemon
 python3-cairo
 python3-gi-cairo
 systemd-timesyncd
+xprintidle

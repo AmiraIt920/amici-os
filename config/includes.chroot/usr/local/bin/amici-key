@@ -1,13 +1,24 @@
 #!/bin/sh
 # Обработчик мультимедийных клавиш (в том числе на Bluetooth-клавиатуре).
 # Использование: amici-key vol-up|vol-down|mute|mic-mute|bright-up|bright-down|play|next|prev|stop|browser|files|menu
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export PULSE_SERVER="${PULSE_SERVER:-unix:$XDG_RUNTIME_DIR/pulse/native}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
 post() { curl -s -m 3 -X POST -H 'X-Amici-Local: 1' -H 'Content-Type: application/json' "http://127.0.0.1:8765/api/$1" -d "$2" >/dev/null 2>&1; }
 SINK=@DEFAULT_AUDIO_SINK@
+# громкость: wpctl, если не вышло, то pactl, затем amixer
+vol() {
+  case "$1" in
+    up)   wpctl set-mute $SINK 0 2>/dev/null; wpctl set-volume -l 1.0 $SINK 5%+ 2>/dev/null || { pactl set-sink-mute @DEFAULT_SINK@ 0; pactl set-sink-volume @DEFAULT_SINK@ +5%; } 2>/dev/null || amixer -q sset Master 5%+ unmute;;
+    down) wpctl set-volume $SINK 5%- 2>/dev/null || pactl set-sink-volume @DEFAULT_SINK@ -5% 2>/dev/null || amixer -q sset Master 5%-;;
+    mute) wpctl set-mute $SINK toggle 2>/dev/null || pactl set-sink-mute @DEFAULT_SINK@ toggle 2>/dev/null || amixer -q sset Master toggle;;
+  esac
+}
 case "$1" in
-  vol-up)      wpctl set-mute $SINK 0; wpctl set-volume -l 1.0 $SINK 5%+; post sound '{"name":"volume"}';;
-  vol-down)    wpctl set-volume $SINK 5%-; post sound '{"name":"volume"}';;
-  mute)        wpctl set-mute $SINK toggle;;
-  mic-mute)    wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle;;
+  vol-up)      vol up; post sound '{"name":"volume"}';;
+  vol-down)    vol down; post sound '{"name":"volume"}';;
+  mute)        vol mute;;
+  mic-mute)    wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle 2>/dev/null || pactl set-source-mute @DEFAULT_SOURCE@ toggle;;
   bright-up)   brightnessctl -q set 5%+;;
   bright-down) brightnessctl -q -n 5 set 5%-;;
   play|next|prev|stop) post media "{\"action\":\"$1\"}";;

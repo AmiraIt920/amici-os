@@ -27,6 +27,7 @@ if [ ! -f "$HOME/.config/amici/audio-init" ]; then
   mkdir -p "$HOME/.config/amici" && touch "$HOME/.config/amici/audio-init"
 fi
 /usr/local/bin/amici-kbd apply >/dev/null 2>&1
+python3 /usr/local/lib/amici/power.py >/dev/null 2>&1
 python3 /usr/local/bin/amici-shell >/tmp/amici-shell.log 2>&1 &
 SH=$!
 sleep 7

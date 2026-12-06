@@ -13,8 +13,9 @@ function loadAPI(cb){
 window.ytLoadAPI=loadAPI;
 // Звук без встраивания: сначала yt-dlp на этом компьютере, потом сервер Amici. cb(url|null, ошибка)
 window.ytAudioUrl=function(id,cb){
- window.api('GET','/api/music/stream?video_id='+encodeURIComponent(id)).then(function(r){
-  if(r&&r.ok&&r.url)return cb(r.url);
+ var base=location.protocol=='https:'?'http://127.0.0.1:8765':'';
+ window.api('GET','/api/music/prepare?video_id='+encodeURIComponent(id)).then(function(r){
+  if(r&&r.ok)return cb(base+'/api/music/file?video_id='+encodeURIComponent(id));
   var why=(r&&r.detail)||'';
   window.api('GET','/api/music/audio?video_id='+encodeURIComponent(id)).then(function(r2){
    if(r2&&r2.audio_url)cb(r2.audio_url);else cb(null,why||(r2&&(r2.error||r2.detail))||'не удалось получить звук')})})};
@@ -27,7 +28,7 @@ function poll(){if(pollT)return;pollT=setInterval(function(){window.api('GET','/
 window.ytInline=function(box,id,title){
  box.removeAttribute('data-yt');box.style.cursor='default';box.className='yti';
  stopAll(box);boxes.push(box);poll();window.api('POST','/api/media',{action:'claim',who:'feed'});
- box.innerHTML='<div class="ytv"></div><div class="yts">Получаю звук…</div>';
+ box.innerHTML='<div class="ytv"></div><div class="yts">Загружаю трек (до минуты)…</div>';
  var v=box.querySelector('.ytv'),st=box.querySelector('.yts'),done=false,wd=null;
  function giveUp(err){if(box._dead)return;st.innerHTML='Не получилось воспроизвести: '+(err||'')+' <button class="btn" data-yo="'+id+'" style="padding:3px 10px">Открыть в браузере</button>'}
  function embed(why){

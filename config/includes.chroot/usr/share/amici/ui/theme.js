@@ -11,7 +11,7 @@ function apply(s){s=s||{};var r=document.documentElement;
  if(document.body&&!window.WIZ){var lt=(s.theme||'light')=='light';document.body.classList.toggle('light',lt);document.body.classList.toggle('dark',!lt);try{localStorage.setItem('amici_theme',lt?'light':'dark')}catch(e){}
   var u=wpUrl(s);if(document.body.dataset.wp!==u){document.body.dataset.wp=u;if(window.onWallpaper)window.onWallpaper(u);else if(!window.NOWP)document.body.style.backgroundImage="url('"+u+"')"}}
  window.PROFILE=s}
-function load(){fetch('/api/profile').then(function(r){return r.json()}).then(apply).catch(function(){})}
+function load(){window.api('GET','/api/profile').then(apply).catch(function(){})}
 window.applyTheme=apply;
 document.addEventListener('DOMContentLoaded',function(){load();setInterval(load,4000)});
 window.api=function(m,p,b){return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Amici-Local':'1'},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json()}).catch(function(){return{ok:false}})};

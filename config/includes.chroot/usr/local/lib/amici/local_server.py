@@ -25,6 +25,7 @@ WALLS = {"cloud", "sky", "peach", "lilac", "mint", "dusk", "pearl", "night"}
 CUSTOM_WP = CFG / "wallpaper.img"
 QUICK = {"open": False, "t": 0.0}
 MENU = {"open": False, "t": 0.0}
+FEEDP = {"open": False}
 JOBS = {}
 STORE_JSON = Path("/usr/share/amici/store.json")
 PAGES = {"user.html": "Профиль", "chat.html": "Чаты Amici"}
@@ -1326,6 +1327,8 @@ class H(BaseHTTPRequestHandler):
             if n in WALLS and f.is_file():
                 return self.send(200, f.read_bytes(), "image/png")
             return self.send(404, {"detail": "not found"})
+        if p == "/api/feedpanel":
+            return self.send(200, dict(FEEDP))
         if p == "/api/menu":
             return self.send(200, {"open": MENU["open"]})
         if p == "/api/quick":
@@ -1489,6 +1492,10 @@ class H(BaseHTTPRequestHandler):
             payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power")}
             c, d = remote("PUT", "/users/me/os-profile/", {"data": payload})
             return self.send(200, {"ok": c == 200, "detail": d.get("detail", "")})
+        if p == "/api/feedpanel":
+            act = b.get("action")
+            FEEDP["open"] = (not FEEDP["open"]) if act == "toggle" else (act == "open")
+            return self.send(200, dict(FEEDP))
         if p == "/api/menu":
             return self.send(200, popup(MENU, b.get("action")))
         if p == "/api/quick":

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Оболочка Amici: обои (на каждом экране), стеклянный док внизу, всплывающие меню и быстрые настройки."""
-import os
+import os, sys
 os.environ.setdefault("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
 os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
 import json, math, urllib.request
@@ -12,6 +12,11 @@ import gi
 gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); gi.require_version("WebKit2", "4.1")
 from gi.repository import Gtk, Gdk, GLib, WebKit2
 
+sys.path.insert(0, "/usr/local/lib/amici")
+try:
+    import spoof
+except Exception:
+    spoof = None
 BASE = "http://localhost:8765/ui/"
 # Док: только иконки, без панели. Окно обрезается по форме иконок (XShape), поэтому оно по-настоящему прозрачное без композитора.
 T, LG, GAP, PAD, BOT = 44, 52, 12, 10, 8
@@ -108,6 +113,75 @@ POPUPS = [
     Popup("menu", "menu.html", MW, MH, lambda g, w, h: (g.x + (g.width - w) // 2, g.y + g.height - DOCK_H - h - 4)),
     Popup("quick", "quick.html", QW, QH, lambda g, w, h: (g.x + g.width - w - 14, g.y + TOP_H + 2)),
 ]
+
+class FeedPanel:
+    """Лента слева на рабочем столе: страница открывается с адреса сайта, поэтому клипы YouTube играют прямо в постах, как в вебе."""
+    W = 440
+
+    def __init__(self):
+        self.win = None
+        self.geo = None
+        self.api = "http://127.0.0.1:8765/api/feedpanel"
+        GLib.timeout_add(300, self.poll)
+
+    def place(self, g):
+        self.geo = g
+        if self.win is not None:
+            self.win.move(g.x + 44, g.y + TOP_H + 6)
+            self.win.resize(self.W, self.height(g))
+
+    def height(self, g):
+        return max(300, g.height - TOP_H - 6 - (DOCK_H if STATE["mode"] != "auto" else 12) - 12)
+
+    def build(self):
+        g = self.geo
+        win = Gtk.Window()
+        win.set_decorated(False)
+        win.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+        win.set_skip_taskbar_hint(True)
+        win.set_skip_pager_hint(True)
+        win.set_resizable(False)
+        h = self.height(g)
+        win.set_default_size(self.W, h)
+        win.set_size_request(self.W, h)
+        view = WebKit2.WebView()
+        try:
+            st = view.get_settings()
+            st.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+            st.set_media_playback_requires_user_gesture(False)
+        except Exception:
+            pass
+        if spoof:
+            spoof.load(view, "feed.html", embed=True)
+        else:
+            view.load_uri(BASE + "feed.html?embed=1")
+        view.set_size_request(self.W, h)
+        win.add(view)
+        self.win = win
+
+    def poll(self):
+        if self.geo is None:
+            return True
+        try:
+            want = json.loads(urllib.request.urlopen(self.api, timeout=0.5).read()).get("open", False)
+        except Exception:
+            return True
+        if want and (self.win is None or not self.win.get_visible()):
+            try:
+                if self.win is None:
+                    self.build()
+                self.win.show_all()
+                self.win.move(self.geo.x + 44, self.geo.y + TOP_H + 6)
+                self.win.set_keep_below(True)
+            except Exception:
+                pass
+        elif not want and self.win is not None and self.win.get_visible():
+            self.win.hide()
+        return True
+
+
+FEED = FeedPanel()
+
 STATE = {"wins": [], "dock": None, "mode": "reserve"}
 
 
@@ -223,6 +297,7 @@ def layout(*_a):
     STATE["wins"].append(STATE["dock"].win)
     for p in POPUPS:
         p.place(prim)
+    FEED.place(prim)
     return False
 
 

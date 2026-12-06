@@ -3,91 +3,22 @@
 
 Страница «Мои коллекции» открывается с адреса сайта Amici (так её видит YouTube, как на сайте), а связь с системой идёт
 через мост: страница может обращаться только к разрешённым путям локального сервера."""
-import json, os, re, sys, threading, urllib.request
+import os, sys
 from urllib.parse import urlparse
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import Gtk, GLib, WebKit2
 
-UI = "/usr/share/amici/ui"
-LOCAL = "http://127.0.0.1:8765"
-SPOOF_PAGES = ("music.html",)
-ALLOW = ("/api/state", "/api/profile", "/api/me", "/api/playlists", "/api/music/", "/api/sound", "/api/media", "/api/openurl", "/api/volume")
-BRIDGE_JS = ("window.__cb={};window.__n=0;"
-             "window.__bridge=function(m,p,b){return new Promise(function(ok){var id=++window.__n;window.__cb[id]=ok;"
-             "window.webkit.messageHandlers.amici.postMessage(JSON.stringify({id:id,m:m,p:p,b:b||null}))})};"
-             "window.__reply=function(id,txt){var f=window.__cb[id];delete window.__cb[id];if(f){try{f(JSON.parse(txt))}catch(e){f({ok:false})}}};")
+sys.path.insert(0, "/usr/local/lib/amici")
+import spoof
+
+SPOOF_PAGES = ("music.html", "feed.html")
 
 url = sys.argv[1]
 title = sys.argv[2] if len(sys.argv) > 2 else "Amici"
 w = int(sys.argv[3]) if len(sys.argv) > 3 else 900
 h = int(sys.argv[4]) if len(sys.argv) > 4 else 620
-
-
-def site():
-    try:
-        u = urlparse(open("/etc/amici/api_url").read().strip())
-        return "%s://%s/" % (u.scheme, u.netloc)
-    except Exception:
-        return "https://amici.pythonanywhere.com/"
-
-
-def rd(name):
-    with open(os.path.join(UI, name), encoding="utf8") as f:
-        return f.read()
-
-
-def build_html(page):
-    s = rd(page)
-
-    def sc(m):
-        t = rd(m.group(1))
-        if m.group(1) == "theme.js":
-            t = t.replace("window.api=function(m,p,b){return fetch(", "window.api=window.__bridge||function(m,p,b){return fetch(", 1)
-        return "<script>" + t.replace("</script>", "<\\/script>") + "</script>"
-    s = re.sub(r'<script src="/ui/([\w.-]+)"></script>', sc, s)
-    s = re.sub(r'<link rel="stylesheet" href="/ui/([\w.-]+)">', lambda m: "<style>" + rd(m.group(1)) + "</style>", s)
-    return s.replace("<head>", "<head><script>" + BRIDGE_JS + "</script>", 1)
-
-
-def run_js(view, script):
-    try:
-        view.evaluate_javascript(script, -1, None, None, None, None, None)
-    except Exception:
-        try:
-            view.run_javascript(script, None, None, None)
-        except Exception:
-            pass
-    return False
-
-
-def reply(view, id_, text):
-    GLib.idle_add(run_js, view, "window.__reply(%d,%s)" % (id_, json.dumps(text)))
-
-
-def on_message(ucm, msg, view):
-    try:
-        val = msg.get_js_value().to_string()
-        d = json.loads(val)
-        id_, m, p, b = int(d.get("id", 0)), str(d.get("m", "GET")).upper(), str(d.get("p", "")), d.get("b")
-    except Exception:
-        return
-    path = p.split("?")[0]
-    if m not in ("GET", "POST") or not p.startswith("/api/") or not any(path.startswith(a) for a in ALLOW):
-        reply(view, id_, '{"ok":false,"detail":"запрещено"}')
-        return
-
-    def work():
-        try:
-            req = urllib.request.Request(LOCAL + p, data=(json.dumps(b or {}).encode() if m == "POST" else None), method=m,
-                                         headers={"X-Amici-Local": "1", "Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=75) as r:
-                txt = r.read().decode("utf8", "replace")
-        except Exception as e:
-            txt = json.dumps({"ok": False, "detail": str(e)})
-        reply(view, id_, txt)
-    threading.Thread(target=work, daemon=True).start()
 
 
 win = Gtk.Window(title=title)
@@ -102,10 +33,7 @@ except Exception:
     pass
 page = os.path.basename(urlparse(url).path)
 if page in SPOOF_PAGES:
-    ucm = view.get_user_content_manager()
-    ucm.register_script_message_handler("amici")
-    ucm.connect("script-message-received::amici", on_message, view)
-    view.load_html(build_html(page), site())
+    spoof.load(view, page)
 else:
     view.load_uri(url)
 # страница просит закрыть окно, поставив заголовок __close__

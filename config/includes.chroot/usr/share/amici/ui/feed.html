@@ -1,6 +1,6 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Лента</title><script>if(location.search.indexOf('embed')>-1)window.NOWP=true</script><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="stylesheet" href="/ui/common.css"><script src="/ui/theme.js"></script><script src="/ui/icons.js"></script>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Лента</title><script>if(location.search.indexOf('embed')>-1||window.__EMBED)window.NOWP=true</script><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="stylesheet" href="/ui/common.css"><script src="/ui/theme.js"></script><script src="/ui/icons.js"></script>
 <style>
-body{overflow:hidden}body.emb{background:transparent!important}body.emb .fw{padding:4px}
+body{overflow:hidden}body.emb{background:linear-gradient(160deg,#fbfdff,#e4edfb)!important}body.emb.dark{background:linear-gradient(160deg,#262158,#14122f)!important}body.emb .fw{padding:4px}
 .fw{height:100vh;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
 .cp{display:flex;flex-direction:column;gap:8px;padding:14px!important}
 .cp textarea{width:100%;min-height:64px;resize:vertical;padding:12px 14px;border-radius:14px;border:1px solid rgba(80,100,160,.35);background:rgba(255,255,255,.55);color:inherit;font:inherit;font-size:15px;outline:0}
@@ -28,6 +28,7 @@ body.dark .rp{background:#2a2a52}
 .op{display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-top:1px solid rgba(80,100,160,.2);margin-top:4px}
 .mem{font-size:11px;padding:2px 8px;border-radius:10px;background:rgba(255,190,90,.5)}
 .yti{background:rgba(80,110,200,.1);border-radius:12px;padding:8px;margin:8px 0}.yti .ytv iframe{width:100%;border-radius:10px}.yts{font-size:13px;opacity:.8;padding:6px 2px}
+.cpost{position:relative}.cpost .pm{margin:8px 0 0;aspect-ratio:16/9;object-fit:cover;max-height:none}.cplay{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-26px 0 0 -30px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.55);color:#fff;font-size:24px;padding:0 0 0 5px;cursor:pointer}.cplay:hover{background:rgba(232,69,107,.9)}
 .emp{text-align:center;opacity:.7;padding:30px}
 .err{color:#d33;font-size:13px}
 </style></head><body>
@@ -43,7 +44,7 @@ body.dark .rp{background:#2a2a52}
  <button class="btn" id="more" style="display:none;align-self:center">Показать ещё</button>
 </div>
 <script>
-if(location.search.indexOf('embed')>-1)document.body.classList.add('emb');var $=function(i){return document.getElementById(i)},ME={},page=1,imgs=[],vid=null,multi=false,REA={like:'👍',love:'❤️',haha:'😂',wow:'😮',sad:'😢',angry:'😣'};
+if(location.search.indexOf('embed')>-1||window.__EMBED)document.body.classList.add('emb');var $=function(i){return document.getElementById(i)},ME={},page=1,imgs=[],vid=null,multi=false,REA={like:'👍',love:'❤️',haha:'😂',wow:'😮',sad:'😢',angry:'😣'};
 $('bi').innerHTML=GLYPH('image',18)+' Фото';$('bv').innerHTML=GLYPH('video',18)+' Видео';$('bp').innerHTML=GLYPH('poll',18)+' Опрос';
 function pv(){$('pv').innerHTML=imgs.map(function(d,i){return '<div class="pi"><img src="'+d+'"><b data-ri="'+i+'">×</b></div>'}).join('')+(vid?'<div class="pi"><video src="'+vid+'" muted></video><b data-rv="1">×</b></div>':'')}
 function rd(f){return new Promise(function(ok){var r=new FileReader();r.onload=function(){ok(r.result)};r.readAsDataURL(f)})}
@@ -66,7 +67,9 @@ function post(p){var u=p.user||{};
  if(p.feed_type=='memory'){var mu=p.user||{};return '<div class="post card" data-id="mem'+p.id+'"><div class="ph2">'+avatar(mu.avatar_url,mu.username,38)+'<div><b>'+esc(mu.username||'')+'</b> <span class="mem">воспоминание</span><small>'+ago(p.created_at)+'</small></div></div>'+(p.content||p.caption?'<div class="tx">'+esc(p.content||p.caption)+'</div>':'')+im(p.images)+(p.video_url?videoHTML(p.video_url):'')+'<div class="hint">Реакции и комментарии к воспоминаниям — на сайте (меню → Воспоминания)</div></div>'}
  var h='';h+=im(p.images);
  var pl=p.place;if(pl){var pi=pl.image_url||((pl.images||[])[0]);if(pi)h+=im([{image_url:pi}]);h+=card(ICON('map',34),pl.title,[pl.city,pl.country].filter(Boolean).join(', '))}
- var so=p.song;if(so){var yt=(so.source||'').toLowerCase().indexOf('youtube')>-1&&so.external_id;if(yt)h+=im([{image_url:'https://i.ytimg.com/vi/'+so.external_id+'/mqdefault.jpg'}]);if(yt)h+='<div class="cd" data-yt="'+esc(so.external_id)+'" data-t="'+esc((so.artist?so.artist+' — ':'')+(so.title||''))+'" style="cursor:pointer">'+ICON('music',34)+'<div><b>'+esc(so.title||'')+'</b><small>&#9654; Слушать здесь · '+esc(so.artist||'')+'</small></div></div>';else h+=card(ICON('music',34),so.title,so.artist||'',so.url||'')}
+ var so=p.song;if(so){var yt=(so.source||'').toLowerCase().indexOf('youtube')>-1&&so.external_id;
+  if(yt)h+='<div class="clip" data-clip="'+esc(so.external_id)+'" data-t="'+esc((so.artist?so.artist+' — ':'')+(so.title||''))+'" style="cursor:pointer"><div class="cpost"><img class="pm" src="https://i.ytimg.com/vi/'+esc(so.external_id)+'/hqdefault.jpg"><button class="cplay" title="Смотреть клип">&#9654;</button></div><div class="cd">'+ICON('music',34)+'<div><b>'+esc(so.title||'')+'</b><small>'+esc(so.artist||'')+'</small></div></div></div>';
+  else h+=card(ICON('music',34),so.title,so.artist||'',so.url||'')}
  var tp=p.travel_plan;if(tp){if(tp.cover_image)h+=im([{image_url:tp.cover_image}]);h+=card(ICON('map',34),tp.title,[tp.start_date,tp.end_date].filter(Boolean).join(' – ')+(tp.duration_days?' · '+tp.duration_days+' дн.':''))}
  var po=p.poll;if(po)h+='<div class="cd" style="display:block"><b>'+esc(po.question||'')+'</b>'+(po.options||[]).map(function(o){return '<div class="op"><span>'+esc((o.emoji?o.emoji+' ':'')+(o.text||''))+'</span><span>'+(o.vote_count!=null?o.vote_count:'')+'</span></div>'}).join('')+'<div class="hint" style="margin-top:6px">Голосовать можно на сайте</div></div>';
  if(p.video_url)h+=videoHTML(p.video_url);

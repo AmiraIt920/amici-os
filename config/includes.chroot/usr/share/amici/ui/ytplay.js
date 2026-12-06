@@ -20,8 +20,12 @@ window.ytAudioUrl=function(id,cb){
   window.api('GET','/api/music/audio?video_id='+encodeURIComponent(id)).then(function(r2){
    if(r2&&r2.audio_url)cb(r2.audio_url);else cb(null,why||(r2&&(r2.error||r2.detail))||'не удалось получить звук')})})};
 var boxes=[],pollT=null,lastSeq=null;
-function stopBox(b){var a=b.querySelector('audio');if(a){try{a.pause();a.removeAttribute('src');a.load()}catch(e){}}if(b._pl){try{b._pl.destroy()}catch(e){}b._pl=null}b._dead=true;var st=b.querySelector('.yts');if(st&&!/Не получилось/.test(st.textContent))st.textContent='Остановлено'}
-function stopAll(except){boxes.forEach(function(b){if(b!==except)stopBox(b)})}
+function stopBox(b){var a=b.querySelector('audio');if(a){try{a.pause();a.removeAttribute('src');a.load()}catch(e){}}
+ if(b._pl){try{b._pl.destroy()}catch(e){}b._pl=null}
+ var i=boxes.indexOf(b);if(i>-1)boxes.splice(i,1);
+ if(b._orig!==undefined){b.innerHTML=b._orig;b.className=b._cls;b.setAttribute('data-clip',b._cid);b.setAttribute('data-t',b._ct);b.style.cursor='pointer';b._dead=false;return}
+ b._dead=true;var st=b.querySelector('.yts');if(st&&!/Не получилось/.test(st.textContent))st.textContent='Остановлено'}
+function stopAll(except){boxes.slice().forEach(function(b){if(b!==except)stopBox(b)})}
 function poll(){if(pollT)return;pollT=setInterval(function(){window.api('GET','/api/media').then(function(m){if(lastSeq===null){lastSeq=m.seq;return}if(m.seq==lastSeq)return;lastSeq=m.seq;
  if(m.action=='stop'||(m.action=='claim'&&m.who!='feed'))stopAll()})},800)}
 // Песня в ленте: сначала звук через yt-dlp на этом компьютере (так надёжнее), затем плеер YouTube
@@ -52,6 +56,28 @@ function ytInlineOld(box,id,title){
   a.onerror=function(){if(box._dead)return;if(started&&tries<4)resume();else{v.innerHTML='';embed('звук не загрузился')}};
   a.src=u;st.textContent=title||''})}
 window.ytInline=ytInlineOld;
-document.addEventListener('click',function(e){var o=e.target.closest('[data-yo]');if(o){window.api('POST','/api/openurl',{url:'https://www.youtube.com/watch?v='+o.dataset.yo});return}
- var c=e.target.closest('[data-yt]');if(c)window.ytInline(c,c.dataset.yt,c.dataset.t||'')});
+var YERR={2:'неверный запрос',5:'ошибка плеера',100:'видео удалено или закрыто',101:'владелец запретил показ вне YouTube',150:'владелец запретил показ вне YouTube',153:'YouTube не принял адрес страницы'};
+// Нажали ▶ в посте: показываем клип целиком прямо в ленте (плеер YouTube, как в веб-версии)
+window.ytClip=function(box,id,title){
+ box._orig=box.innerHTML;box._cls=box.className;box._cid=id;box._ct=title||'';
+ box.removeAttribute('data-clip');box.style.cursor='default';box.className='yti';
+ stopAll(box);boxes.push(box);poll();window.api('POST','/api/media',{action:'claim',who:'feed'});
+ box.innerHTML='<div class="ytv"></div><div class="yts">Загружаю клип…</div>';
+ var v=box.querySelector('.ytv'),st=box.querySelector('.yts'),done=false,wd=null;
+ var w=Math.max(260,(box.clientWidth||400)-16),h=Math.round(w*9/16);
+ function err(why){if(box._dead||done&&box._failed)return;done=true;box._failed=true;clearTimeout(wd);
+  if(box._pl){try{box._pl.destroy()}catch(x){}box._pl=null}v.innerHTML='';
+  st.innerHTML='Клип не открылся: '+window.esc(why)+'<br><button class="btn" data-ao="'+id+'" style="padding:4px 12px;margin-top:6px">Только звук</button> <button class="btn" data-yo="'+id+'" style="padding:4px 12px;margin-top:6px">Открыть в браузере</button>'}
+ loadAPI(function(fail){
+  if(fail||box._dead)return err('нет связи с YouTube');
+  v.innerHTML='<div></div>';
+  box._pl=new YT.Player(v.firstChild,{width:'100%',height:String(h),videoId:id,playerVars:{autoplay:1,playsinline:1,rel:0,origin:location.origin,modestbranding:1},events:{
+   onReady:function(){st.textContent=title||'';wd=setTimeout(function(){if(!done&&!box._dead)err('YouTube не отвечает')},12000)},
+   onStateChange:function(e){if(e.data==1){done=true;clearTimeout(wd)}},
+   onError:function(e){err(YERR[e.data]||('ошибка YouTube '+e.data))}}})})};
+document.addEventListener('click',function(e){
+ var o=e.target.closest('[data-yo]');if(o){window.api('POST','/api/openurl',{url:'https://www.youtube.com/watch?v='+o.dataset.yo});return}
+ var ao=e.target.closest('[data-ao]');if(ao){var bx=ao.closest('.yti');if(bx){bx.removeAttribute('data-clip');ytInlineOld(bx,ao.dataset.ao,bx._ct||'')}return}
+ var c=e.target.closest('[data-clip]');if(c&&!c.classList.contains('yti'))return window.ytClip(c,c.dataset.clip,c.dataset.t||'');
+ var y=e.target.closest('[data-yt]');if(y)window.ytInline(y,y.dataset.yt,y.dataset.t||'')});
 })();

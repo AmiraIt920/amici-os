@@ -364,46 +364,103 @@ def sinks():
     return out
 
 
-def set_sink(name):
+AUDIO = {"hdmi": "", "retry": 0, "manual": ""}
+
+
+def alog(msg):
+    try:
+        with open("/tmp/amici-audio.log", "a") as f:
+            f.write("%s %s\n" % (time.strftime("%H:%M:%S"), msg))
+    except OSError:
+        pass
+
+
+def set_sink(name, manual=False):
     if name not in [x["name"] for x in sinks()]:
         return False
     run(["pactl", "set-default-sink", name])
+    run(["pactl", "set-sink-mute", name, "0"])
     for line in run(["pactl", "list", "short", "sink-inputs"])[1].splitlines():
         sid = line.split("\t")[0]
         if sid.isdigit():
             run(["pactl", "move-sink-input", sid, name])
+    if manual:
+        AUDIO["manual"] = name
     return True
 
 
-def ensure_hdmi_profiles():
+def card_profiles():
+    out = []
     for card in pactl_json("list", "cards"):
         profs = card.get("profiles") or {}
         if isinstance(profs, dict):
             profs = [dict(v, name=k) for k, v in profs.items()]
-        active = card.get("active_profile")
-        for pr in profs:
-            n = pr.get("name", "")
-            if "hdmi" in n.lower() and n.lower().startswith(("output:", "hdmi")) and pr.get("available", True) and active != n:
-                run(["pactl", "set-card-profile", card.get("name"), n])
-                break
+        out.append((card.get("name"), card.get("active_profile") or "", profs))
+    return out
 
 
-AUDIO = {"hdmi": ""}
+def _avail(p):
+    return p.get("available", True) not in (False, "no")
+
+
+def is_hdmi_profile(n):
+    n = n.lower()
+    return "hdmi" in n and n.startswith(("output:", "hdmi"))
+
+
+def is_analog_profile(n):
+    n = n.lower()
+    return "analog" in n and n.startswith("output:")
+
+
+def set_card_audio(hdmi_wanted, video_hdmi):
+    """Включает у звуковой карты профиль с HDMI (или возвращает аналоговый, когда телевизор отключён)."""
+    for card, active, profs in card_profiles():
+        if hdmi_wanted:
+            cand = [p for p in profs if is_hdmi_profile(p["name"])]
+            ok = [p for p in cand if _avail(p)]
+            pool = ok or (cand if video_hdmi else [])
+            if not pool or (active and is_hdmi_profile(active) and active in [p["name"] for p in pool]):
+                continue
+            pick = max(pool, key=lambda p: p.get("priority", 0))
+            alog("профиль карты %s: %s -> %s" % (card, active, pick["name"]))
+            run(["pactl", "set-card-profile", card, pick["name"]])
+        elif active and is_hdmi_profile(active) and not is_analog_profile(active):
+            an = [p for p in profs if is_analog_profile(p["name"]) and _avail(p)]
+            if an:
+                pick = max(an, key=lambda p: p.get("priority", 0))
+                alog("профиль карты %s: %s -> %s (телевизор отключён)" % (card, active, pick["name"]))
+                run(["pactl", "set-card-profile", card, pick["name"]])
 
 
 def audio_step():
-    """При подключении HDMI звук идёт на него, при отключении возвращается."""
+    """HDMI подключён -> звук на телевизор; отключён -> обратно на динамики ноутбука."""
     if not profile_flag("auto_hdmi"):
         return
-    ensure_hdmi_profiles()
+    video = bool(DISP.get("hdmi"))
     sk = sinks()
-    hd = [x for x in sk if x["hdmi"] and x["available"]]
-    if hd and AUDIO["hdmi"] != hd[0]["name"]:
-        set_sink(hd[0]["name"])
-        AUDIO["hdmi"] = hd[0]["name"]
-    elif not hd and AUDIO["hdmi"]:
-        AUDIO["hdmi"] = ""
-        other = [x for x in sk if not x["hdmi"]]
+    hd = [x for x in sk if x["hdmi"] and (x["available"] or video)]
+    if hd or video:
+        set_card_audio(True, video)
+        sk = sinks()
+        hd = sorted([x for x in sk if x["hdmi"] and (x["available"] or video)], key=lambda x: not x["available"])
+    if hd:
+        target = hd[0]["name"]
+        if AUDIO["hdmi"] != target:
+            alog("HDMI-звук найден: %s (видео по HDMI: %s)" % (target, video))
+            AUDIO.update(hdmi=target, retry=3, manual="")
+        default = next((x["name"] for x in sk if x["default"]), "")
+        # несколько проходов подряд, затем контроль, если система вернула звук на встроенные динамики
+        if AUDIO["retry"] > 0 or (not AUDIO["manual"] and default != target):
+            AUDIO["retry"] = max(0, AUDIO["retry"] - 1)
+            if default != target:
+                alog("звук -> %s" % target)
+            set_sink(target)
+    elif AUDIO["hdmi"] and not video:
+        alog("HDMI отключён, возвращаю динамики")
+        AUDIO.update(hdmi="", retry=0, manual="")
+        set_card_audio(False, False)
+        other = [x for x in sinks() if not x["hdmi"]]
         if other:
             set_sink(other[0]["name"])
 
@@ -507,11 +564,12 @@ def displays_info():
             "external": len(ext)}
 
 
-DISP = {"sig": None}
+DISP = {"sig": None, "hdmi": False}
 
 
 def display_step():
     outs = xr_query()
+    DISP["hdmi"] = any(o["connected"] and o["name"].upper().startswith(("HDMI", "DP")) and not is_internal(o["name"]) for o in outs)
     sig = tuple(sorted(o["name"] for o in outs if o["connected"]))
     if DISP["sig"] is None:
         DISP["sig"] = sig
@@ -852,7 +910,7 @@ def kbd_current():
 
 def hw_loop():
     while True:
-        for fn in (audio_step, display_step):
+        for fn in (display_step, audio_step):
             try:
                 fn()
             except Exception:
@@ -893,6 +951,13 @@ def diag():
                       ("rfkill", ["rfkill", "list"]), ("yt-dlp", ["yt-dlp", "--version"]), ("picom", ["pgrep", "-x", "picom"])):
         out[name] = run(cmd, 6)[1].strip()[-400:]
     out["net"] = get_net(); out["battery"] = get_battery()
+    out["audio_sinks"] = [dict(name=x["name"], hdmi=x["hdmi"], available=x["available"], default=x["default"]) for x in sinks()]
+    out["audio_cards"] = [dict(card=c, active=a, profiles=[(p["name"], p.get("available"), p.get("priority")) for p in ps if "hdmi" in p["name"].lower() or "analog" in p["name"].lower()]) for c, a, ps in card_profiles()]
+    out["audio_state"] = dict(AUDIO, video_hdmi=DISP.get("hdmi"))
+    try:
+        out["audio_log"] = open("/tmp/amici-audio.log").read()[-800:]
+    except OSError:
+        out["audio_log"] = ""
     return out
 
 
@@ -1211,7 +1276,7 @@ class H(BaseHTTPRequestHandler):
             code, out = sh(cmd)
             return self.send(200, {"ok": code == 0, "detail": "" if code == 0 else out.strip()[-200:]})
         if p == "/api/sink":
-            return self.send(200, {"ok": set_sink(str(b.get("name", "")))})
+            return self.send(200, {"ok": set_sink(str(b.get("name", "")), manual=True)})
         if p == "/api/openurl":
             return self.send(200, {"ok": open_url(str(b.get("url", "")))})
         if p == "/api/playvideo":

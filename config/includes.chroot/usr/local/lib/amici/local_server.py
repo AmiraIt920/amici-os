@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Локальный сервер Amici (только 127.0.0.1): отдаёт окна интерфейса и связывает их с системой и с сервером Amici."""
-import base64, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
+import base64, json, os, re, shutil, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 from urllib.parse import parse_qs, urlparse, quote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -1060,10 +1060,9 @@ def yt_file(vid, download=True):
     AUD_DIR.mkdir(parents=True, exist_ok=True)
 
     def found():
-        for f in AUD_DIR.glob(vid + ".*"):
-            if f.suffix not in (".part", ".ytdl", ".temp") and f.stat().st_size > 10000:
-                return f
-        return None
+        hits = [f for f in AUD_DIR.glob(vid + ".*") if f.suffix not in (".part", ".ytdl", ".temp") and f.stat().st_size > 10000]
+        hits.sort(key=lambda f: f.suffix != ".mp3")  # готовый mp3 важнее исходного файла
+        return hits[0] if hits else None
     f = found()
     if f or not download:
         return f, "" if f else "нет файла"
@@ -1082,6 +1081,22 @@ def yt_file(vid, download=True):
         except subprocess.TimeoutExpired:
             return None, "YouTube слишком медленно отдаёт трек"
         f = found()
+        if f and f.suffix != ".mp3" and shutil.which("ffmpeg"):
+            # исходный файл YouTube (DASH) проигрыватель иногда читает только в начале и обрывает трек: делаем обычный mp3 целиком
+            tmp = AUD_DIR / (vid + ".mp3.part")
+            try:
+                c = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(f), "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", str(tmp)],
+                                   capture_output=True, text=True, timeout=240)
+                if c.returncode == 0 and tmp.exists() and tmp.stat().st_size > 10000:
+                    os.replace(tmp, AUD_DIR / (vid + ".mp3"))
+                    f.unlink()
+                    f = AUD_DIR / (vid + ".mp3")
+            except (subprocess.TimeoutExpired, OSError):
+                pass
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
         if f:
             old = sorted(AUD_DIR.glob("*.*"), key=lambda x: x.stat().st_mtime)
             for x in old[:-40]:

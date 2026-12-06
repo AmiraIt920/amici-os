@@ -25,7 +25,7 @@ function stopAll(except){boxes.forEach(function(b){if(b!==except)stopBox(b)})}
 function poll(){if(pollT)return;pollT=setInterval(function(){window.api('GET','/api/media').then(function(m){if(lastSeq===null){lastSeq=m.seq;return}if(m.seq==lastSeq)return;lastSeq=m.seq;
  if(m.action=='stop'||(m.action=='claim'&&m.who!='feed'))stopAll()})},800)}
 // Песня в ленте: сначала звук через yt-dlp на этом компьютере (так надёжнее), затем плеер YouTube
-window.ytInline=function(box,id,title){
+function ytInlineOld(box,id,title){
  box.removeAttribute('data-yt');box.style.cursor='default';box.className='yti';
  stopAll(box);boxes.push(box);poll();window.api('POST','/api/media',{action:'claim',who:'feed'});
  box.innerHTML='<div class="ytv"></div><div class="yts">Загружаю трек (до минуты)…</div>';
@@ -42,9 +42,16 @@ window.ytInline=function(box,id,title){
  window.ytAudioUrl(id,function(u,err){
   if(box._dead)return;
   if(!u)return embed(err);
-  v.innerHTML='<audio controls autoplay style="width:100%"></audio>';var a=v.querySelector('audio');
-  a.onerror=function(){if(!box._dead){v.innerHTML='';embed('звук не загрузился')}};
-  a.src=u;st.textContent=title||''})};
+  v.innerHTML='<audio controls autoplay style="width:100%"></audio>';var a=v.querySelector('audio'),last=0,tries=0,started=false,loc=u.indexOf('/api/music/file')>-1;
+  function fm(s){s=Math.floor(s||0);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+  // если звук оборвался раньше конца трека, загружаем файл заново и продолжаем с того же места
+  function resume(){if(box._dead)return;tries++;var t=last;st.textContent='Продолжаю с '+fm(t)+'…';a.onloadedmetadata=function(){a.onloadedmetadata=null;try{a.currentTime=t}catch(e){}a.play()};a.src=loc?u+'&r='+tries:u;a.load()}
+  a.onplaying=function(){started=true;st.textContent=title||''};
+  a.ontimeupdate=function(){if(a.currentTime>last)last=a.currentTime};
+  a.onended=function(){var d=a.duration;if(!box._dead&&tries<4&&(!isFinite(d)||last<d-3))resume()};
+  a.onerror=function(){if(box._dead)return;if(started&&tries<4)resume();else{v.innerHTML='';embed('звук не загрузился')}};
+  a.src=u;st.textContent=title||''})}
+window.ytInline=ytInlineOld;
 document.addEventListener('click',function(e){var o=e.target.closest('[data-yo]');if(o){window.api('POST','/api/openurl',{url:'https://www.youtube.com/watch?v='+o.dataset.yo});return}
  var c=e.target.closest('[data-yt]');if(c)window.ytInline(c,c.dataset.yt,c.dataset.t||'')});
 })();

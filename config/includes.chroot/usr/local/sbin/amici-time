@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Дата и время (запускается от root через sudo из окна «Настройки»).
+Команды: set-time "ГГГГ-ММ-ДД ЧЧ:ММ:СС" | set-ntp on|off | set-timezone ЗОНА"""
+import re, subprocess, sys
+a = sys.argv[1:]
+def run(*c):
+    r = subprocess.run(list(c), capture_output=True, text=True, timeout=30)
+    sys.stdout.write(r.stdout); sys.stderr.write(r.stderr)
+    return r.returncode
+if len(a) < 2:
+    sys.exit("не хватает параметров")
+if a[0] == "set-time":
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?", a[1]):
+        sys.exit("неверный формат времени")
+    run("timedatectl", "set-ntp", "false")
+    sys.exit(run("timedatectl", "set-time", a[1]))
+elif a[0] == "set-ntp":
+    sys.exit(run("timedatectl", "set-ntp", "true" if a[1] == "on" else "false"))
+elif a[0] == "set-timezone":
+    zones = subprocess.run(["timedatectl", "list-timezones"], capture_output=True, text=True).stdout.split()
+    if a[1] not in zones:
+        sys.exit("неизвестный часовой пояс")
+    sys.exit(run("timedatectl", "set-timezone", a[1]))
+else:
+    sys.exit("неизвестная команда")

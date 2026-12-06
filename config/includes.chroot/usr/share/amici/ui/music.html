@@ -58,25 +58,41 @@ function listTracks(){return cur==-2?allTracks():((LISTS[cur]||{}).songs||[])}
 function yt(t){return (t.source||'').toLowerCase()=='youtube'&&t.external_id}
 function drawTr(){var a=listTracks();$('tr').innerHTML=a.length?a.map(function(t,i){var on=Q[qi]&&Q[qi].id==t.id&&Q.length&&inList();return '<div class="tk'+(yt(t)?'':' dis')+(on?' on':'')+'" data-i="'+i+'"><span class="no">'+(i+1)+'</span><span class="n">'+esc(t.title||'Без названия')+'</span><small>'+esc(t.artist||'')+(yt(t)?'':' · не YouTube')+'</small></div>'}).join(''):'<div class="msg">В плейлисте пока нет песен</div>'}
 function inList(){return true}
-// ── движок: YouTube iframe, при ошибке запасной вариант через аудио-поток
-function loadYT(){if(window.YT&&YT.Player)return initYT();var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=function(){YTready=false;if(pending)startAudio(pending)};document.head.appendChild(s)}
+// ── движок: один источник звука за раз. YouTube-плеер -> yt-dlp на этом компьютере -> сервер Amici
+var gen=0,wd=null,ReadyQ=null,fails=0;
+var YTERR={2:'неверный запрос',5:'ошибка плеера',100:'видео удалено или закрыто',101:'владелец запретил встраивание',150:'владелец запретил встраивание',153:'YouTube не принял адрес страницы'};
+function claim(){api('POST','/api/media',{action:'claim',who:'music'})}
+function killAll(){clearTimeout(wd);try{if(window._yp&&YTready)window._yp.stopVideo()}catch(e){}try{AU.pause();AU.removeAttribute('src');AU.load()}catch(e){}}
+function title(t){return (t.artist?t.artist+' — ':'')+(t.title||'')}
+function say(x){$('tt').textContent=x;$('ti').classList.toggle('sc',x.length>38)}
+function loadYT(){if(window.YT&&YT.Player)return initYT();if(loadYT.l)return;loadYT.l=1;var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=function(){loadYT.l=0;var f=ReadyQ;ReadyQ=null;if(pending&&eng=='yt')fallback(pending,gen,'нет связи с YouTube')};document.head.appendChild(s)}
 window.onYouTubeIframeAPIReady=initYT;
-function initYT(){if(YT&&YT.Player&&!window._yp){$('yt').innerHTML='<div id="ytp"></div>';window._yp=new YT.Player('ytp',{width:'230',height:'130',host:'https://www.youtube.com',playerVars:{playsinline:1,controls:0,rel:0,origin:location.origin,modestbranding:1},events:{onReady:function(){YTready=true;window._yp.setVolume(vol);if(pending)startYT(pending)},onStateChange:function(e){if(e.data==0)next(true);if(e.data==1){playing=true;clearTimeout(wd)}if(e.data==2)playing=false;ui()},onError:function(){if(pending)startAudio(pending)}}})}}
-var wd=null;
-function startYT(t){eng='yt';AU.pause();pending=t;if(!YTready){return}window._yp.loadVideoById(t.external_id);window._yp.setVolume(vol);clearTimeout(wd);wd=setTimeout(function(){if(!playing&&pending===t)startAudio(t)},9000)}
-function startAudio(t){clearTimeout(wd);eng='audio';try{if(window._yp&&YTready)window._yp.stopVideo()}catch(e){}$('tt').textContent=(t.title||'')+' — получаю звук…';
- window.ytAudioUrl(t.external_id,function(u,err){if(pending!==t)return;if(!u)return fail(t,{error:err});AU.src=u;AU.volume=vol/100;AU.play().then(function(){playing=true;$('tt').textContent=(t.artist?t.artist+' — ':'')+(t.title||'');ui()}).catch(function(){fail(t,{error:'звук не загрузился'})})})}
-function fail(t,r){playing=false;$('tt').textContent='Не удалось проиграть: '+(t.title||'')+((r&&r.error)?' ('+r.error+')':'');ui();setTimeout(function(){if(pending===t)next(true)},3500)}
-AU.onended=function(){next(true)};AU.onplay=function(){playing=true;ui()};AU.onpause=function(){playing=false;ui()};
-function playTrack(t){if(!t||!yt(t)){return}pending=t;playing=false;api('POST','/api/music/listen',{id:t.id});
- if(audioOnly)startAudio(t);else if(window.YT&&YTready)startYT(t);else if(!window._yp){loadYT();eng='yt'}else if(!YTready){eng='yt'}else startAudio(t);
- $('tt').textContent=(t.artist?t.artist+' — ':'')+(t.title||'');$('ti').classList.toggle('sc',$('tt').textContent.length>38);ui();drawTr()}
-function setQueue(list,i){Q=list.slice();qi=i;playTrack(Q[qi])}
+function initYT(){if(!(window.YT&&YT.Player)||window._yp)return;$('yt').innerHTML='<div id="ytp"></div>';
+ window._yp=new YT.Player('ytp',{width:'230',height:'130',host:'https://www.youtube.com',playerVars:{playsinline:1,controls:0,rel:0,origin:location.origin,modestbranding:1},events:{
+  onReady:function(){YTready=true;window._yp.setVolume(vol);var f=ReadyQ;ReadyQ=null;if(f)f()},
+  onStateChange:function(e){if(eng!=='yt'){if(e.data==1||e.data==3){try{window._yp.stopVideo()}catch(x){}}return}
+   if(e.data==0)next(true);if(e.data==1){playing=true;fails=0;clearTimeout(wd)}if(e.data==2)playing=false;ui()},
+  onError:function(e){if(eng=='yt'&&pending)fallback(pending,gen,YTERR[e.data]||('ошибка '+e.data))}}})}
+function startYT(t,g){eng='yt';
+ var go=function(){if(g!==gen)return;window._yp.loadVideoById(t.external_id);window._yp.setVolume(vol);
+  wd=setTimeout(function(){if(g===gen&&!playing)fallback(t,g,'YouTube не отвечает')},9000)};
+ if(window._yp&&YTready)go();else{ReadyQ=go;loadYT()}}
+function fallback(t,g,why){if(g!==gen)return;clearTimeout(wd);try{if(window._yp&&YTready)window._yp.stopVideo()}catch(e){}startAudio(t,g,why)}
+function startAudio(t,g,why){eng='audio';say((why?why+' — ':'')+'получаю звук…');
+ window.ytAudioUrl(t.external_id,function(u,err){if(g!==gen)return;if(!u)return fail(t,g,(why?why+'; ':'')+(err||'нет звука'));
+  AU.src=u;AU.volume=vol/100;AU.play().then(function(){if(g!==gen){AU.pause();return}playing=true;fails=0;say(title(t));ui()}).catch(function(){fail(t,g,'звук не загрузился')})})}
+function fail(t,g,msg){if(g!==gen)return;playing=false;fails++;say('Не удалось: '+(t.title||'')+' ('+msg+')');ui();if(fails<3)setTimeout(function(){if(g===gen)next(true)},4000)}
+AU.onended=function(){if(eng=='audio')next(true)};AU.onplay=function(){if(eng=='audio'){playing=true;ui()}};AU.onpause=function(){if(eng=='audio'&&!AU.ended){playing=false;ui()}};
+function playTrack(t){if(!t||!yt(t))return;gen++;var g=gen;pending=t;playing=false;eng='';killAll();claim();
+ api('POST','/api/music/listen',{id:t.id});say(title(t));ui();drawTr();
+ if(audioOnly)startAudio(t,g,'');else startYT(t,g)}
+function setQueue(list,i){fails=0;Q=list.slice();qi=i;playTrack(Q[qi])}
 function step(d){if(!Q.length)return;var n=qi,t=0;do{n=shuf&&Q.length>1?Math.floor(Math.random()*Q.length):(n+d+Q.length)%Q.length;t++}while(!yt(Q[n])&&t<=Q.length);if(yt(Q[n])){qi=n;playTrack(Q[qi])}}
 function next(auto){if(auto&&rep==2){playTrack(Q[qi]);return}if(auto&&rep==0&&!shuf&&qi==Q.length-1){playing=false;ui();return}step(1)}
 function toggle(){if(!Q.length){var a=listTracks();var i=a.findIndex(yt);if(i>-1)setQueue(a,i);return}
- if(eng=='audio'){playing?AU.pause():AU.play()}else if(window._yp&&YTready){playing?window._yp.pauseVideo():window._yp.playVideo()}}
-function stop(){try{if(window._yp&&YTready)window._yp.stopVideo()}catch(e){}AU.pause();playing=false;ui()}
+ if(!eng){playTrack(Q[qi]);return}
+ if(eng=='audio'){AU.paused?AU.play():AU.pause()}else if(window._yp&&YTready){playing?window._yp.pauseVideo():window._yp.playVideo()}}
+function stop(){gen++;killAll();playing=false;eng='';ui()}
 function fmt(s){s=Math.max(0,Math.floor(s||0));return ('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2)}
 function pos(){try{if(eng=='audio')return[AU.currentTime,AU.duration||0];if(window._yp&&YTready)return[window._yp.getCurrentTime(),window._yp.getDuration()]}catch(e){}return[0,0]}
 function ui(){$('bpl').innerHTML=GLYPH(playing?'pause':'play',20);$('md').textContent=(playing?'▶ ':'■ ')+(eng=='audio'?'аудио':(eng?'YouTube':''))}
@@ -94,7 +110,7 @@ $('tr').onclick=function(e){var t=e.target.closest('[data-i]');if(!t)return;var 
 var cv=$('vz'),cx=cv.getContext('2d'),bars=[];for(var b=0;b<48;b++)bars.push(0);
 setInterval(function(){cx.clearRect(0,0,cv.width,cv.height);for(var i=0;i<bars.length;i++){var t=playing?Math.random()*(.35+.65*Math.abs(Math.sin(Date.now()/700+i*.35))):0;bars[i]+= (t-bars[i])*.45;var h=Math.max(2,bars[i]*40);var g=cx.createLinearGradient(0,42,0,42-h);g.addColorStop(0,getComputedStyle(document.body).getPropertyValue('--ac')||'#1fbf6a');g.addColorStop(1,'rgba(255,255,255,.9)');cx.fillStyle=g;cx.fillRect(i*10.8,42-h,8,h)}},60);
 // ── мультимедийные клавиши (play/next/prev/stop на клавиатуре)
-var lastSeq=null;setInterval(function(){api('GET','/api/media').then(function(m){if(lastSeq===null){lastSeq=m.seq;return}if(m.seq!=lastSeq){lastSeq=m.seq;if(m.action=='play')toggle();else if(m.action=='next')step(1);else if(m.action=='prev')step(-1);else if(m.action=='stop')stop()}})},700);
+var lastSeq=null;setInterval(function(){api('GET','/api/media').then(function(m){if(lastSeq===null){lastSeq=m.seq;return}if(m.seq!=lastSeq){lastSeq=m.seq;if(m.action=='claim'){if(m.who!='music'&&playing)stop()}else if(m.action=='play')toggle();else if(m.action=='next')step(1);else if(m.action=='prev')step(-1);else if(m.action=='stop')stop()}})},700);
 document.addEventListener('keydown',function(e){if(e.code=='Space'){e.preventDefault();toggle()}else if(e.key=='ArrowRight')step(1);else if(e.key=='ArrowLeft')step(-1)});
 function init(){api('GET','/api/playlists').then(function(r){if(!r||!r.results){$('tr').innerHTML='<div class="msg">Войди в профиль Amici (меню → Настройки → Профиль), чтобы увидеть свои плейлисты</div>';$('pl').innerHTML='';return}
  LISTS=r.results;cur=LISTS.length?0:-2;drawPl();drawTr();if(!LISTS.length)$('tr').innerHTML='<div class="msg">У тебя пока нет плейлистов. Создай их на сайте или в приложении, и они появятся здесь.</div>'})}

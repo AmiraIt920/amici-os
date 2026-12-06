@@ -52,7 +52,13 @@ function stat(){api('GET','/api/status').then(function(r){if(!r)return;var h='',
  if(v.ok)h+='<span title="Громкость '+v.volume+'%">'+GLYPH(v.muted?'mute':'volume',20)+'</span>';
  if(t.ok)h+='<span title="Батарея">'+GLYPH('battery',22)+(t.status=='Charging'?'&#9889;':'')+t.capacity+'%</span>';
  $('si').innerHTML=h})}
-function tick(){var d=new Date();$('clk').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+var CK={epoch:0,offset:0,clock24:true,clock_date:true,at:0};
+var WD=['вс','пн','вт','ср','чт','пт','сб'],MO=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+function paint(){var t=new Date((CK.epoch+CK.offset+(Date.now()-CK.at)/1000)*1000),H=t.getUTCHours(),m=('0'+t.getUTCMinutes()).slice(-2),s;
+ if(CK.clock24)s=('0'+H).slice(-2)+':'+m;else s=((H%12)||12)+':'+m+' '+(H<12?'AM':'PM');
+ if(CK.clock_date)s=WD[t.getUTCDay()]+' '+t.getUTCDate()+' '+MO[t.getUTCMonth()]+'  '+s;$('clk').textContent=s}
+function tick(){api('GET','/api/time').then(function(r){if(r&&r.epoch){CK=r;CK.at=Date.now()}paint()})}
+setInterval(paint,10000);
 function loginCard(){return '<div class="it">Войди в профиль Amici, чтобы увидеть ленту и друзей<br><button class="btn" id="lg" style="margin-top:8px">Войти</button></div>'}
 function net(){api('GET','/api/me').then(function(r){
  if(!r.username){$('me').textContent='';$('fl').innerHTML='';$('fc').textContent='0';var b=$('lg');if(b)b.onclick=function(){api('POST','/api/launch',{app:'login'})};return}
@@ -78,6 +84,8 @@ window.addEventListener('pointerup',function(){if(drag){save();drag=null}});
 document.body.addEventListener('dblclick',function(ev){if(ev.target.id!='wp'&&ev.target!==document.body)return;ST.push({x:Math.max(0,ev.clientX-80),y:Math.max(50,ev.clientY-20),c:ST.length%4,t:''});draw();save()});
 api('GET','/api/stickers').then(function(r){ST=(r&&r.items)||[];if(!ST.length)ST=[{x:360,y:120,c:0,t:'Добро пожаловать в Amici'},{x:560,y:200,c:1,t:'Двойной клик по столу создаёт новый стикер'}];draw()});
 tick();setInterval(tick,20000);stat();setInterval(stat,2500);
+$('clk').addEventListener('click',function(e){e.stopPropagation();api('POST','/api/launch',{app:'datetime'})});
+$('clk').title='Дата и время';$('clk').style.cursor='pointer';
 $('st').addEventListener('click',function(e){if(e.target.closest('#kb')){api('POST','/api/kbd/next').then(stat);return}snd('click');api('POST','/api/quick',{action:'toggle'})});net();setInterval(net,60000);
 setTimeout(function(){$('hint').style.display='none'},15000);
 </script><script src="/ui/social.js"></script></body></html>

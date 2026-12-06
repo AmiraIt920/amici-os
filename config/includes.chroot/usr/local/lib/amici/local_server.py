@@ -52,6 +52,7 @@ APPS = {
     "bluetooth": [OPEN, "settings.html?tab=bluetooth", "Настройки Amici", "900", "620"],
     "printers": [OPEN, "settings.html?tab=printers", "Настройки Amici", "900", "620"],
     "keyboard": [OPEN, "settings.html?tab=keyboard", "Настройки Amici", "900", "620"],
+    "datetime": [OPEN, "settings.html?tab=datetime", "Настройки Amici", "900", "620"],
     "displays": [OPEN, "settings.html?tab=displays", "Настройки Amici", "900", "620"],
     "chat": [OPEN, "chat.html", "Чаты Amici", "900", "600"],
     "feed": [OPEN, "feed.html", "Лента Amici", "620", "760"],
@@ -171,7 +172,12 @@ ENV_C = dict(os.environ, LC_ALL="C", LANG="C")
 
 
 def sh(cmd, t=1200):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, env=ENV_C)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, env=ENV_C)
+    except OSError as e:
+        return 127, "команда недоступна: %s" % e
+    except subprocess.TimeoutExpired:
+        return 124, "команда не успела выполниться"
     return r.returncode, (r.stdout + r.stderr)
 
 
@@ -820,7 +826,7 @@ def update_job():
 
 # ───────────────────────── статус для верхней панели ─────────────────────────
 STATUS = {}
-MEDIA = {"seq": 0, "action": "", "poll": 0.0}
+MEDIA = {"seq": 0, "action": "", "who": "", "poll": 0.0}
 
 
 def status_loop():
@@ -910,6 +916,36 @@ def play_video(url):
     except OSError:
         return False
     return True
+
+
+def time_info(with_zones=False):
+    c, o = run(["timedatectl", "show"], 5)
+    d = dict(l.split("=", 1) for l in o.splitlines() if "=" in l)
+    now = time.time()
+    lt = time.localtime(now)
+    info = {"epoch": int(now), "offset": lt.tm_gmtoff or 0, "tz": d.get("Timezone", ""), "ntp": d.get("NTP") == "yes",
+            "synced": d.get("NTPSynchronized") == "yes", "ntp_available": d.get("CanNTP") == "yes"}
+    p = profile_get()
+    info["clock24"] = p.get("clock24", True) is not False
+    info["clock_date"] = p.get("clock_date", True) is not False
+    if with_zones:
+        zc, zo = run(["timedatectl", "list-timezones"], 8)
+        info["zones"] = [z for z in zo.split() if re.fullmatch(r"[A-Za-z0-9_+/-]+", z)] if zc == 0 else []
+    return info
+
+
+def time_action(b):
+    act = b.get("action")
+    if act == "set-time":
+        cmd = ["sudo", "-n", "/usr/local/sbin/amici-time", "set-time", "%s %s" % (str(b.get("date", "")), str(b.get("time", "")))]
+    elif act == "set-ntp":
+        cmd = ["sudo", "-n", "/usr/local/sbin/amici-time", "set-ntp", "on" if b.get("on") else "off"]
+    elif act == "set-timezone":
+        cmd = ["sudo", "-n", "/usr/local/sbin/amici-time", "set-timezone", str(b.get("tz", ""))]
+    else:
+        return {"ok": False, "detail": "неизвестное действие"}
+    c, o = sh(cmd, 40)
+    return dict(time_info(), ok=c == 0, detail="" if c == 0 else o.strip()[-200:])
 
 
 def to_int(v, d=0):
@@ -1040,11 +1076,13 @@ class H(BaseHTTPRequestHandler):
             return self.send(200 if c == 200 else (c or 502), d)
         if p == "/api/music/stream":
             return self.send(200, yt_stream(q.get("video_id", "")))
+        if p == "/api/time":
+            return self.send(200, time_info(q.get("zones") == "1"))
         if p == "/api/diag":
             return self.send(200, diag())
         if p == "/api/media":
             MEDIA["poll"] = time.time()
-            return self.send(200, {"seq": MEDIA["seq"], "action": MEDIA["action"]})
+            return self.send(200, {"seq": MEDIA["seq"], "action": MEDIA["action"], "who": MEDIA["who"]})
         if p == "/api/kbd":
             return self.send(200, kbd.state() if kbd else {"layouts": [], "all": [], "toggles": []})
         if p == "/api/displays":
@@ -1082,11 +1120,13 @@ class H(BaseHTTPRequestHandler):
         CFG.mkdir(parents=True, exist_ok=True)
         if p == "/api/profile":
             old = profile_get()
-            for k in ("keyboard",):  # служебные поля не затираем окнами, которые о них не знают
+            for k in ("keyboard", "clock24", "clock_date"):  # служебные поля не затираем окнами, которые о них не знают
                 if k not in b and k in old:
                     b[k] = old[k]
             PROFILE.write_text(json.dumps(b, ensure_ascii=False))
             apply_profile()
+            if b.get("dock_hide") != old.get("dock_hide"):
+                subprocess.Popen(["sh", "-c", "/usr/local/bin/amici-openbox-setup; openbox --reconfigure"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return self.send(200, {"ok": True})
         if p == "/api/hw/fix":
             sh(["sudo", "-n", "/usr/local/sbin/amici-hw-fix"])
@@ -1121,14 +1161,14 @@ class H(BaseHTTPRequestHandler):
                 if c == 200 and d.get("data"):
                     merged = dict(d["data"])
                     # обои, выбранные на этом компьютере, и раскладка остаются только здесь
-                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display"):
+                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide"):
                         if local.get(k) is not None:
                             merged[k] = local[k]
                     PROFILE.write_text(json.dumps(merged, ensure_ascii=False))
                     apply_profile()
                     return self.send(200, {"ok": True, "data": merged})
                 return self.send(200, {"ok": False, "detail": "на сервере профиля пока нет"})
-            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display")}
+            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide")}
             c, d = remote("PUT", "/users/me/os-profile/", {"data": payload})
             return self.send(200, {"ok": c == 200, "detail": d.get("detail", "")})
         if p == "/api/menu":
@@ -1189,9 +1229,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if p == "/api/media":
             act = b.get("action")
-            if act in ("play", "next", "prev", "stop"):
+            if act == "claim":
                 MEDIA["seq"] += 1
-                MEDIA["action"] = act
+                MEDIA["action"], MEDIA["who"] = "claim", str(b.get("who", ""))[:12]
+            elif act in ("play", "next", "prev", "stop"):
+                MEDIA["seq"] += 1
+                MEDIA["action"], MEDIA["who"] = act, ""
                 # окно плеера не открыто: по кнопке «play» открываем его
                 if act == "play" and time.time() - MEDIA["poll"] > 3:
                     try:
@@ -1199,6 +1242,8 @@ class H(BaseHTTPRequestHandler):
                     except OSError:
                         pass
             return self.send(200, {"ok": True})
+        if p == "/api/time":
+            return self.send(200, time_action(b))
         if p == "/api/kbd":
             if not kbd:
                 return self.send(200, {"ok": False})

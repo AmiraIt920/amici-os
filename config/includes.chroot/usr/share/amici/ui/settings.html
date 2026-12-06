@@ -29,7 +29,7 @@ select.t,input.t{margin-bottom:0}
 <div class="app"><div class="nv" id="nv"></div><div class="main card" id="c"></div></div>
 <script>
 var $=function(i){return document.getElementById(i)};
-var NAV=[['look','Оформление','palette'],['sound','Звук','volume'],['displays','Экраны','display'],['net','Сеть','wifi'],['bluetooth','Bluetooth','bluetooth'],['keyboard','Клавиатура','keyboard'],['printers','Принтеры','printer'],['drivers','Драйверы','drivers'],['updates','Обновления','update'],['profile','Профиль','user'],['about','О системе','info']];
+var NAV=[['look','Оформление','palette'],['sound','Звук','volume'],['displays','Экраны','display'],['net','Сеть','wifi'],['bluetooth','Bluetooth','bluetooth'],['keyboard','Клавиатура','keyboard'],['datetime','Дата и время','clock'],['printers','Принтеры','printer'],['drivers','Драйверы','drivers'],['updates','Обновления','update'],['profile','Профиль','user'],['about','О системе','info']];
 var tab=(location.search.match(/tab=(\w+)/)||[])[1]||'look',TM=null;
 function stopT(){if(TM){clearInterval(TM);TM=null}}
 function every(fn,ms){stopT();TM=setInterval(fn,ms)}
@@ -45,6 +45,7 @@ look:function(){stopT();api('GET','/api/profile').then(function(p){p=p||{};var e
  +'<div class="sec">Обои на этом компьютере</div><div class="wg">'+w+'</div><div style="margin-top:10px"><span class="chip" id="up">Свой файл…</span><span class="chip" id="pr">Использовать обои из профиля</span><input type="file" id="fi" accept="image/png,image/jpeg" style="display:none"></div>'
  +'<div class="sec">Прозрачность стекла</div><div class="rg"><small>матовое</small><input type="range" id="tr" min="0" max="100" value="'+tr+'"><small>прозрачное</small></div>'
  +'<div class="sec">Глянец</div>'+chip('Нет','data-gl="0"',gl==0)+chip('Мягкий','data-gl="1"',gl==1)+chip('Сильный','data-gl="2"',gl==2)
+ +'<div class="sec">Нижняя панель (док)</div>'+chip('Всегда видна','data-dk="never"',p.dock_hide!='auto')+chip('Автоскрытие: появляется у нижнего края экрана','data-dk="auto"',p.dock_hide=='auto')
  +'<p class="hint">Тема, прозрачность и глянец синхронизируются с профилем. Обои, выбранные здесь, остаются только на этом компьютере.</p>';
  $('tr').oninput=function(){var v=+this.value;upd(function(p){p.transparency=v;return p})};
  $('up').onclick=function(){$('fi').click()};
@@ -85,6 +86,22 @@ keyboard:function(){stopT();api('GET','/api/kbd').then(function(k){var h='<h2>К
  function save(l,t){api('POST','/api/kbd',{layouts:l,toggle:t}).then(function(){sec.keyboard()})}
  $('ka').onclick=function(){if(k.layouts.length>=4)return;save(k.layouts.concat([$('ks').value]),k.toggle)};
  window.kbSave=save;window.kbK=k})},
+datetime:function(){stopT();var Z=null,CK=null;
+ function pad(n){return ('0'+n).slice(-2)}
+ function draw(){if(tab!='datetime'||!CK)return;var t=new Date((CK.epoch+CK.offset+(Date.now()-CK.at)/1000)*1000);var big=$('bt');if(big)big.textContent=pad(t.getUTCHours())+':'+pad(t.getUTCMinutes())+':'+pad(t.getUTCSeconds());var dd=$('bd');if(dd)dd.textContent=t.getUTCDate()+'.'+pad(t.getUTCMonth()+1)+'.'+t.getUTCFullYear()}
+ function ld(){api('GET','/api/time?zones=1').then(function(r){CK=r;CK.at=Date.now();Z=r.zones||[];var t=new Date((r.epoch+r.offset)*1000);var ds=t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate()),ts=pad(t.getUTCHours())+':'+pad(t.getUTCMinutes());
+  $('c').innerHTML='<h2>Дата и время</h2><div class="it2"><div class="m"><span class="big" id="bt" style="font-size:34px"></span><small id="bd" style="font-size:15px"></small></div><small>'+esc(r.tz||'')+'</small></div>'
+  +'<div class="sec">Автоматически</div>'+chip('Устанавливать время по интернету','id="tn"',r.ntp)+(r.ntp?'<span class="ok" style="margin-left:6px">'+(r.synced?'синхронизировано':'ждём сервер времени…')+'</span>':'')
+  +'<div class="sec">Вручную</div><div class="rg"><input class="t" type="date" id="td" value="'+ds+'" '+(r.ntp?'disabled':'')+'><input class="t" type="time" id="tt" value="'+ts+'" '+(r.ntp?'disabled':'')+'><button class="btn pri" id="ts" '+(r.ntp?'disabled':'')+'>Установить</button></div>'+(r.ntp?'<div class="hint">Чтобы поставить время вручную, выключи автоматическую установку.</div>':'')
+  +'<div class="sec">Часовой пояс</div><div class="rg"><input class="t" id="tz" list="zl" value="'+esc(r.tz||'')+'" placeholder="Например Europe/Bratislava"><datalist id="zl">'+Z.map(function(z){return '<option value="'+z+'">'}).join('')+'</datalist><button class="btn pri" id="tzb">Применить</button></div>'
+  +'<div class="sec">Вид часов</div>'+chip('24 часа','id="c24"',r.clock24)+chip('Показывать дату','id="cdt"',r.clock_date)+'<div id="tmsg" class="hint"></div>';
+  draw();
+  $('tn').onclick=function(){api('POST','/api/time',{action:'set-ntp',on:!r.ntp}).then(function(x){if(!x.ok)alert(x.detail||'Не удалось');ld()})};
+  $('ts').onclick=function(){api('POST','/api/time',{action:'set-time',date:$('td').value,time:$('tt').value+':00'}).then(function(x){$('tmsg').textContent=x.ok?'Время установлено':(x.detail||'Не удалось');if(x.ok)ld()})};
+  $('tzb').onclick=function(){api('POST','/api/time',{action:'set-timezone',tz:$('tz').value.trim()}).then(function(x){$('tmsg').textContent=x.ok?'Часовой пояс изменён':(x.detail||'Не удалось');if(x.ok)ld()})};
+  $('c24').onclick=function(){upd(function(p){p.clock24=p.clock24===false;return p}).then(ld)};
+  $('cdt').onclick=function(){upd(function(p){p.clock_date=p.clock_date===false;return p}).then(ld)}})}
+ ld();every(draw,1000)},
 printers:function(){var disc=[];
  function ld(){api('GET','/api/printers').then(function(r){if(tab!='printers'||(document.activeElement&&document.activeElement.tagName=='INPUT'))return;var h='<h2>Принтеры</h2>';
   if(!r.available){$('c').innerHTML=h+'<div class="it2">'+esc(r.detail||'Служба печати недоступна')+'</div>';return}
@@ -117,6 +134,7 @@ document.addEventListener('click',function(e){var t=e.target.closest('[data-t]')
  var w=e.target.closest('[data-w]');if(w){var v=w.dataset.w=='custom'?'custom':+w.dataset.w;upd(function(p){p.wallpaper_local=v;return p}).then(sec.look);return}
  if(e.target.closest('#pr')){upd(function(p){p.wallpaper_local=null;return p}).then(sec.look);return}
  var th=e.target.closest('[data-th]');if(th){upd(function(p){p.theme=th.dataset.th;return p}).then(sec.look);return}
+ var dk=e.target.closest('[data-dk]');if(dk){upd(function(p){p.dock_hide=dk.dataset.dk;return p}).then(sec.look);return}
  var g=e.target.closest('[data-gl]');if(g){upd(function(p){p.gloss=+g.dataset.gl;return p}).then(sec.look);return}
  var ts=e.target.closest('[data-test]');if(ts){api('POST','/api/sound',{name:ts.dataset.test});return}
  var dm=e.target.closest('[data-dm]');if(dm){window.dmCh(dm.dataset.dm);return}

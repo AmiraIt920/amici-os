@@ -112,3 +112,8 @@ cups-filters
 cups-bsd
 ipp-usb
 avahi-daemon
+
+# --- v0.7.2: форма дока (прозрачный), дата и время ---
+python3-cairo
+python3-gi-cairo
+systemd-timesyncd

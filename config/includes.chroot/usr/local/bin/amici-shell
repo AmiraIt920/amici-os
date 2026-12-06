@@ -3,13 +3,21 @@
 import os
 os.environ.setdefault("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
 os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
-import json, urllib.request
+import json, math, urllib.request
+try:
+    import cairo
+except Exception:  # без cairo док рисуется прямоугольником
+    cairo = None
 import gi
 gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); gi.require_version("WebKit2", "4.1")
 from gi.repository import Gtk, Gdk, GLib, WebKit2
 
 BASE = "http://localhost:8765/ui/"
-DOCK_W, DOCK_H = 520, 76      # высота совпадает с местом, которое резервирует Openbox
+# Док: только иконки, без панели. Окно обрезается по форме иконок (XShape), поэтому оно по-настоящему прозрачное без композитора.
+T, LG, GAP, PAD, BOT = 44, 52, 12, 10, 8
+ITEMS = [T, T, T, LG, T, T, T]          # файлы, браузер, чаты, меню, музыка, магазин, настройки (порядок как в dock.html)
+DOCK_H = LG + BOT + 6                   # совпадает с местом, которое резервирует Openbox
+DOCK_W = PAD * 2 + sum(ITEMS) + GAP * (len(ITEMS) - 1)
 TOP_H = 52                    # верхняя панель (внутри desktop.html)
 MW, MH = 680, 560
 QW, QH = 380, 560
@@ -100,7 +108,105 @@ POPUPS = [
     Popup("menu", "menu.html", MW, MH, lambda g, w, h: (g.x + (g.width - w) // 2, g.y + g.height - DOCK_H - h - 4)),
     Popup("quick", "quick.html", QW, QH, lambda g, w, h: (g.x + g.width - w - 14, g.y + TOP_H + 2)),
 ]
-STATE = {"wins": []}
+STATE = {"wins": [], "dock": None, "mode": "reserve"}
+
+
+def dock_rects():
+    out, x = [], PAD
+    for sz in ITEMS:
+        out.append((x, DOCK_H - BOT - sz, sz))
+        x += sz + GAP
+    return out
+
+
+def rrect(reg, x, y, w, h, r):
+    for row in range(h):
+        dy = min(row, h - 1 - row)
+        inset = 0 if dy >= r else int(round(r - math.sqrt(max(0.0, r * r - (r - dy - 0.5) ** 2))))
+        reg.union(cairo.RectangleInt(x + inset, y + row, w - 2 * inset, 1))
+
+
+def dock_region(visible):
+    reg = cairo.Region()
+    if visible:
+        for (x, y, sz) in dock_rects():
+            rrect(reg, x, y, sz, sz, int(sz * 0.30))
+    else:  # спрятан: остаётся тонкая полоска у нижнего края, к ней подводят мышь
+        reg.union(cairo.RectangleInt((DOCK_W - 120) // 2, DOCK_H - 3, 120, 3))
+    return reg
+
+
+class Dock:
+    def __init__(self, prim):
+        self.geo = prim
+        self.x = prim.x + (prim.width - DOCK_W) // 2
+        self.y = prim.y + prim.height - DOCK_H
+        q = "?T=%d&L=%d&G=%d&P=%d&H=%d&B=%d" % (T, LG, GAP, PAD, DOCK_H, BOT)
+        self.win = make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, self.x, self.y, DOCK_W, DOCK_H, above=True)
+        self.visible = True
+        self.out_since = None
+        self.win.connect("map-event", lambda *_a: self.shape())
+        GLib.idle_add(lambda: (self.shape(), False)[1])
+
+    def shape(self):
+        gw = self.win.get_window()
+        if not cairo or gw is None:
+            return
+        try:
+            reg = dock_region(self.visible)
+            gw.shape_combine_region(reg, 0, 0)
+            gw.input_shape_combine_region(reg, 0, 0)
+        except Exception:
+            pass
+
+    def set_visible(self, v):
+        if v != self.visible:
+            self.visible = v
+            self.shape()
+
+    def tick(self):
+        if STATE["mode"] != "auto":
+            self.out_since = None
+            return self.set_visible(True)
+        try:
+            _scr, px, py = Gdk.Display.get_default().get_default_seat().get_pointer().get_position()
+        except Exception:
+            return
+        bottom = self.geo.y + self.geo.height
+        inside = self.x - 10 <= px < self.x + DOCK_W + 10 and py >= bottom - DOCK_H - 6
+        edge = py >= bottom - 2 and self.x - 120 <= px < self.x + DOCK_W + 120
+        busy = MENU_OPEN()
+        if self.visible:
+            if inside or busy:
+                self.out_since = None
+            else:
+                now = GLib.get_monotonic_time()
+                self.out_since = self.out_since or now
+                if now - self.out_since > 700000:
+                    self.set_visible(False)
+        elif edge:
+            self.out_since = None
+            self.set_visible(True)
+
+
+def MENU_OPEN():
+    return any(p.win.get_visible() for p in POPUPS)
+
+
+def poll_mode():
+    try:
+        pr = json.loads(urllib.request.urlopen("http://127.0.0.1:8765/api/profile", timeout=1).read())
+        STATE["mode"] = "auto" if pr.get("dock_hide") == "auto" else "reserve"
+    except Exception:
+        pass
+    return True
+
+
+def dock_tick():
+    d = STATE.get("dock")
+    if d:
+        d.tick()
+    return True
 
 
 def layout(*_a):
@@ -113,10 +219,8 @@ def layout(*_a):
             STATE["wins"].append(make(BASE + "desktop.html", Gdk.WindowTypeHint.DESKTOP, g.x, g.y, g.width, g.height, below=True))
         else:  # дополнительный экран: только обои
             STATE["wins"].append(make(BASE + "wallpaper.html", Gdk.WindowTypeHint.DESKTOP, g.x, g.y, g.width, g.height, below=True))
-    rx = (prim.width - DOCK_W) // 2
-    ry = prim.height - DOCK_H
-    q = "?sw=%d&sh=%d&x=%d&y=%d" % (prim.width, prim.height, rx, ry)
-    STATE["wins"].append(make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, prim.x + rx, prim.y + ry, DOCK_W, DOCK_H, above=True))
+    STATE["dock"] = Dock(prim)
+    STATE["wins"].append(STATE["dock"].win)
     for p in POPUPS:
         p.place(prim)
     return False
@@ -132,7 +236,10 @@ def relayout_later(*_a):
     PENDING["id"] = GLib.timeout_add(1500, lambda: (PENDING.update(id=0), layout(), False)[2])
 
 
+poll_mode()
 layout()
+GLib.timeout_add(120, dock_tick)
+GLib.timeout_add(2000, poll_mode)
 disp = Gdk.Display.get_default()
 disp.connect("monitor-added", relayout_later)
 disp.connect("monitor-removed", relayout_later)

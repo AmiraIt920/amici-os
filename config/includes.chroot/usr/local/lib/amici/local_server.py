@@ -62,6 +62,7 @@ APPS = {
     "chat": [OPEN, "chat.html", "Чаты Amici", "900", "600"],
     "feed": [OPEN, "feed.html", "Лента Amici", "620", "760"],
     "music": [OPEN, "music.html", "Мои коллекции", "540", "482"],
+    "finance": [OPEN, "finance.html", "Финансы", "1040", "720"],
     "store": [OPEN, "store.html", "Магазин Amici", "920", "640"],
     "login": [OPEN, "login.html", "Профиль Amici", "560", "440"],
     "settings": [OPEN, "settings.html", "Настройки Amici", "900", "620"],
@@ -1514,6 +1515,13 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/stickers":
             STICKERS.write_text(json.dumps({"items": b.get("items", [])[:60]}, ensure_ascii=False))
             return self.send(200, {"ok": True})
+        if p == "/api/finance":
+            # окно «Финансы» ходит на сервер Amici только по путям /finance/…, с токеном профиля
+            path, m = str(b.get("p", "")), str(b.get("m", "GET")).upper()
+            if m not in ("GET", "POST", "PATCH", "DELETE") or ".." in path or not re.match(r"^/finance/[\w/?=&.%+:,-]*$", path):
+                return self.send(400, {"code": 400, "data": {"detail": "неверный запрос"}})
+            c, d = remote(m, path, (b.get("b") or {}) if m in ("POST", "PATCH") else None, timeout=30)
+            return self.send(200, {"code": c, "data": d})
         if p == "/api/launch":
             cmd = APPS.get(b.get("app"))
             if not cmd:

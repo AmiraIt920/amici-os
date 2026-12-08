@@ -1,19 +1,24 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Dock</title><script src="/ui/icons.js"></script><script>window.NOWP=true</script><script src="/ui/theme.js"></script>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Dock</title><script src="/ui/icons.js"></script><script src="/ui/glass.js"></script><script src="/ui/theme.js"></script>
 <style>
-/* Окно дока обрезается по форме иконок, поэтому вокруг них всё прозрачно: видно обои и окна под ним */
-html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans",sans-serif;user-select:none;-webkit-user-select:none;background:#cfe0fa}
-.d{position:absolute;border:0;padding:0;margin:0;background:none;cursor:pointer;border-radius:30%;overflow:hidden;transition:filter .1s,box-shadow .1s}
+/* Док: стеклянная пилюля (форму окну задаёт оболочка), иконки приподнимаются и увеличиваются под курсором */
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Noto Sans",sans-serif;user-select:none;-webkit-user-select:none}
+.d{position:absolute;border:0;padding:0;margin:0;background:none;cursor:pointer;transform-origin:50% 100%;transition:transform .16s cubic-bezier(.3,1.5,.5,1);will-change:transform}
 .d .ico,.d img{display:block}
-.d:hover{filter:brightness(1.14) saturate(1.1);box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
-.d:active{filter:brightness(.9)}
+.d:active{filter:brightness(.88)}
+.d.bn{animation:bn .5s ease-out}
+@keyframes bn{0%,100%{transform:translateY(0)}30%{transform:translateY(-5px) scale(1.06)}60%{transform:translateY(0)}80%{transform:translateY(-2px)}}
 </style></head><body>
 <script>
 var Q={};location.search.slice(1).split('&').forEach(function(p){p=p.split('=');Q[p[0]]=+p[1]});
-var T=Q.T||44,L=Q.L||52,G=Q.G||12,P=Q.P||10,H=Q.H||66,B=Q.B||8;
+var T=Q.T||44,L=Q.L||52,G=Q.G||12,P=Q.P||14,H=Q.H||66,PH=H-4;
 var A=[['files','Файлы','app:files',T],['browser','Браузер','app:browser',T],['chat','Чаты','app:chat',T],['logo','Меню','menu',L],['music','Мои коллекции','app:music',T],['store','Магазин','app:store',T],['settings','Настройки','app:settings',T]];
-var x=P,h='';
-A.forEach(function(a){var s=a[3];h+='<button class="d" title="'+a[1]+'" data-a="'+a[2]+'" style="left:'+x+'px;top:'+(H-B-s)+'px;width:'+s+'px;height:'+s+'px">'+ICON(a[0],s)+'</button>';x+=s+G});
-document.body.innerHTML=h;
-document.body.onclick=function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;snd('click');
+var x=P,h='',pos=[];
+A.forEach(function(a){var s=a[3],top=Math.round((PH-s)/2);pos.push({c:x+s/2,s:s,bot:top+s});h+='<button class="d" title="'+a[1]+'" data-a="'+a[2]+'" style="left:'+x+'px;top:'+top+'px;width:'+s+'px;height:'+s+'px">'+ICON(a[0],s)+'</button>';x+=s+G});
+document.body.insertAdjacentHTML('beforeend',h);
+var bt=[].slice.call(document.querySelectorAll('.d'));
+// увеличение: чем ближе курсор, тем больше значок, но не выше пилюли
+document.body.onmousemove=function(e){bt.forEach(function(b,i){var p=pos[i],d=Math.abs(e.clientX-p.c),mx=Math.min(1.24,(p.bot-2)/p.s),k=1+(mx-1)*Math.exp(-Math.pow(d/58,2));b.style.transform='scale('+k.toFixed(3)+')'})};
+document.body.onmouseleave=function(){bt.forEach(function(b){b.style.transform=''})};
+document.body.onclick=function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;snd('click');b.classList.remove('bn');void b.offsetWidth;b.classList.add('bn');
  if(a=='menu')api('POST','/api/menu',{action:'toggle'});else api('POST','/api/launch',{app:a.split(':')[1]})};
 </script></body></html>

@@ -8,6 +8,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Segoe UI",
 body.light .glass{background:linear-gradient(180deg,rgba(255,255,255,var(--gl,.14)),rgba(255,255,255,0) 45%),rgba(255,255,255,calc(var(--ga,.2) + .4));color:#1d1b2e;border-color:rgba(40,30,100,.2)}
 #top{position:fixed;left:16px;right:16px;top:10px;height:36px;display:flex;justify-content:space-between;align-items:center;padding:0 18px;font-size:14px}
 #me{display:flex;align-items:center;gap:8px}
+#app{display:flex;align-items:center;gap:7px;font:inherit;color:inherit;background:none;border:0;border-radius:12px;padding:5px 10px;margin-left:-8px;cursor:pointer}#app:hover,#app:active{background:rgba(255,255,255,.28)}#app img{border-radius:6px}#app b{font-weight:600}#app .cv{font-size:10px;opacity:.7}
 .pn{box-sizing:border-box;position:fixed;top:58px;padding:12px;font-size:13px;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 #lf{left:10px;width:430px}#lf.hid{transform:translateX(-404px)}
 #lf{height:calc(100vh - 158px);min-height:300px}#lf .bd{max-height:none;overflow:visible}#lh{height:24px;margin-bottom:10px;padding-right:30px}
@@ -37,7 +38,7 @@ body.light .glass{background:linear-gradient(180deg,rgba(255,255,255,var(--gl,.1
 #hint{position:fixed;left:0;right:0;bottom:120px;text-align:center;font-size:13px;opacity:.7;color:#223;text-shadow:0 1px 2px rgba(255,255,255,.7)}body.dark #hint{color:#fff;text-shadow:none}
 </style></head><body>
 <div id="wp"></div>
-<div id="top" class="glass"><b style="font-weight:500">Amici</b><span id="me"></span><span id="st" title="Быстрые настройки"><span id="si"></span><b id="clk"></b></span></div>
+<div id="top" class="glass"><button id="app" title="Приложения"><img src="/ui/logo.png" width="20" height="20"><b>Amici</b><span class="cv">▾</span></button><span id="me"></span><span id="st" title="Быстрые настройки"><span id="si"></span><b id="clk"></b></span></div>
 <div id="lf" class="pn glass hid"><span class="tab" id="lt">›</span><div class="bd"><div class="ph" id="lh">Лента</div></div></div>
 <div id="rf" class="pn glass hid"><span class="tab" id="rt">‹</span><div class="bd"><div class="ph" id="rh">Друзья <b id="fc">0</b></div><div id="fl"></div></div></div>
 <div id="sk"></div>
@@ -68,6 +69,7 @@ function net(){api('GET','/api/me').then(function(r){
 function pan(id,t,a,b){var el=$(id);el.addEventListener('click',function(e){if(el.classList.contains('hid')||e.target.closest('.ph,.tab')){el.classList.toggle('hid');$(t).textContent=el.classList.contains('hid')?a:b}})}
 pan('rf','rt','‹','›');
 function fp(r){var o=!!(r&&r.open);$('lf').classList.toggle('hid',!o);$('lt').textContent=o?'‹':'›'}
+$('app').addEventListener('click',function(){snd('click');api('POST','/api/menu',{action:'toggle'})});
 $('lf').addEventListener('click',function(e){var el=$('lf');if(!el.classList.contains('hid')&&!e.target.closest('.ph,.tab'))return;snd('click');api('POST','/api/feedpanel',{action:'toggle'}).then(fp)});
 function fps(){api('GET','/api/feedpanel').then(fp)}fps();setInterval(fps,3000);
 $('fl').addEventListener('click',function(e){var c=e.target.closest('[data-chat]');if(c){api('POST','/api/window',{page:'chat.html',user:+c.dataset.chat});return}

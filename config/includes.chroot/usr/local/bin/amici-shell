@@ -19,11 +19,13 @@ except Exception:
     spoof = None
 BASE = "http://localhost:8765/ui/"
 # Док: только иконки, без панели. Окно обрезается по форме иконок (XShape), поэтому оно по-настоящему прозрачное без композитора.
-T, LG, GAP, PAD, BOT = 44, 52, 12, 10, 8
+T, LG, GAP, PAD, BOT = 44, 52, 12, 14, 8
 ITEMS = [T, T, T, LG, T, T, T]          # файлы, браузер, чаты, меню, музыка, магазин, настройки (порядок как в dock.html)
 DOCK_H = LG + BOT + 6                   # совпадает с местом, которое резервирует Openbox
 DOCK_W = PAD * 2 + sum(ITEMS) + GAP * (len(ITEMS) - 1)
 TOP_H = 52                    # верхняя панель (внутри desktop.html)
+PILL_H = DOCK_H - 4           # стеклянная пилюля дока
+DOCK_R, MENU_R = 20, 18       # скругления дока и всплывающих окон
 MW, MH = 680, 560
 QW, QH = 380, 560
 
@@ -73,14 +75,27 @@ def monitors():
 
 
 class Popup:
-    def __init__(self, name, page, w, h, anchor):
-        self.name, self.w, self.h, self.anchor = name, w, h, anchor
+    def __init__(self, name, page, w, h, anchor, prim, radius=MENU_R):
+        self.name, self.w, self.h, self.anchor, self.r = name, w, h, anchor, radius
         self.api = "http://127.0.0.1:8765/api/" + name
-        self.win = make(BASE + page, Gdk.WindowTypeHint.UTILITY, 0, 0, w, h, above=True)
+        self.x, self.y = anchor(prim, w, h)
+        q = "?px=%d&py=%d&sw=%d&sh=%d&r=%d" % (self.x - prim.x, self.y - prim.y, prim.width, prim.height, radius)
+        self.win = make(BASE + page + q, Gdk.WindowTypeHint.UTILITY, 0, 0, w, h, above=True)
         self.win.hide()
-        self.x = self.y = 0
         self.win.connect("focus-out-event", self.close)
+        self.win.connect("map-event", lambda *_a: self.shape())
         GLib.timeout_add(250, self.poll)
+
+    def shape(self):
+        # скруглённые углы окна (без композитора это делается формой окна)
+        try:
+            gw = self.win.get_window()
+            if cairo and gw is not None:
+                reg = cairo.Region()
+                rrect(reg, 0, 0, self.w, self.h, self.r)
+                gw.shape_combine_region(reg, 0, 0)
+        except Exception:
+            pass
 
     def place(self, g):
         self.x, self.y = self.anchor(g, self.w, self.h)
@@ -109,9 +124,11 @@ class Popup:
         return True
 
 
+PRIM = monitors()[0]
 POPUPS = [
-    Popup("menu", "menu.html", MW, MH, lambda g, w, h: (g.x + (g.width - w) // 2, g.y + g.height - DOCK_H - h - 4)),
-    Popup("quick", "quick.html", QW, QH, lambda g, w, h: (g.x + g.width - w - 14, g.y + TOP_H + 2)),
+    # меню приложений выпадает из верхней панели, под надписью «Amici»
+    Popup("menu", "menu.html", MW, MH, lambda g, w, h: (g.x + 16, g.y + TOP_H), PRIM),
+    Popup("quick", "quick.html", QW, QH, lambda g, w, h: (g.x + g.width - w - 14, g.y + TOP_H), PRIM),
 ]
 
 class FeedPanel:
@@ -233,8 +250,7 @@ def rrect(reg, x, y, w, h, r):
 def dock_region(visible):
     reg = cairo.Region()
     if visible:
-        for (x, y, sz) in dock_rects():
-            rrect(reg, x, y, sz, sz, int(sz * 0.30))
+        rrect(reg, 0, 0, DOCK_W, PILL_H, DOCK_R)
     else:  # спрятан: остаётся тонкая полоска у нижнего края, к ней подводят мышь
         reg.union(cairo.RectangleInt((DOCK_W - 120) // 2, DOCK_H - 3, 120, 3))
     return reg
@@ -245,7 +261,8 @@ class Dock:
         self.geo = prim
         self.x = prim.x + (prim.width - DOCK_W) // 2
         self.y = prim.y + prim.height - DOCK_H
-        q = "?T=%d&L=%d&G=%d&P=%d&H=%d&B=%d" % (T, LG, GAP, PAD, DOCK_H, BOT)
+        q = "?T=%d&L=%d&G=%d&P=%d&H=%d&B=%d&px=%d&py=%d&sw=%d&sh=%d&r=%d" % (
+            T, LG, GAP, PAD, DOCK_H, BOT, self.x - prim.x, self.y - prim.y, prim.width, prim.height, DOCK_R)
         self.win = make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, self.x, self.y, DOCK_W, DOCK_H, above=True)
         self.visible = True
         self.out_since = None

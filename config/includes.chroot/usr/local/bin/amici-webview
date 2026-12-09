@@ -3,12 +3,12 @@
 
 Страница «Мои коллекции» открывается с адреса сайта Amici (так её видит YouTube, как на сайте), а связь с системой идёт
 через мост: страница может обращаться только к разрешённым путям локального сервера."""
-import os, sys
+import os, subprocess, sys
 from urllib.parse import urlparse
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
-from gi.repository import Gtk, GLib, WebKit2
+from gi.repository import Gtk, Gdk, GLib, WebKit2
 
 sys.path.insert(0, "/usr/local/lib/amici")
 import spoof
@@ -21,7 +21,30 @@ w = int(sys.argv[3]) if len(sys.argv) > 3 else 900
 h = int(sys.argv[4]) if len(sys.argv) > 4 else 620
 
 
+GLASS_PAGES = ("chat.html", "feed.html")
+
+
+def glass_on():
+    # стекло для окна: работает picom с полным конфигом (размывает окна Amici), и не выключено вручную
+    try:
+        if os.path.exists(os.path.expanduser("~/.config/amici/noglass")):
+            return False
+        if subprocess.run(["pgrep", "-x", "picom"], capture_output=True).returncode != 0:
+            return False
+        return open("/tmp/amici-glass-apps").read().strip() == "1"
+    except Exception:
+        return False
+
+
+page = os.path.basename(urlparse(url).path)
+GLASS = page in GLASS_PAGES and glass_on()
 win = Gtk.Window(title=title)
+if GLASS:
+    win.set_wmclass("amici-glass", "Amici-glass")   # по этому классу picom размывает окно
+    vis = win.get_screen().get_rgba_visual()
+    if vis:
+        win.set_visual(vis)
+    win.set_app_paintable(True)
 win.set_default_size(w, h)
 win.connect("destroy", Gtk.main_quit)
 view = WebKit2.WebView()
@@ -31,11 +54,12 @@ try:
     st.set_enable_mediasource(True)
 except Exception:
     pass
-page = os.path.basename(urlparse(url).path)
+if GLASS:
+    view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
 if page in SPOOF_PAGES:
-    spoof.load(view, page)
+    spoof.load(view, page, real=GLASS)
 else:
-    view.load_uri(url)
+    view.load_uri(url + (("&" if "?" in url else "?") + "real=1" if GLASS else ""))
 # страница просит закрыть окно, поставив заголовок __close__
 def on_title(v, _p):
     t = v.get_title() or ""

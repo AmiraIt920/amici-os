@@ -28,6 +28,10 @@ if [ ! -f "$HOME/.config/amici/audio-init" ]; then
 fi
 /usr/local/bin/amici-kbd apply >/dev/null 2>&1
 python3 /usr/local/lib/amici/power.py >/dev/null 2>&1
+# стекло: композитор picom с размытием (настройки в профиле: Настройки → Оформление). Нет picom или GL: остаётся стекло из обоев.
+# Принудительно выключить: touch ~/.config/amici/noglass
+. /usr/local/lib/amici/glass.sh
+amici_glass_start
 python3 /usr/local/bin/amici-shell >/tmp/amici-shell.log 2>&1 &
 SH=$!
 sleep 7

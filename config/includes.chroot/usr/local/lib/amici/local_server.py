@@ -1301,6 +1301,15 @@ class H(BaseHTTPRequestHandler):
             if UI.resolve() not in f.parents or not f.is_file():
                 return self.send(404, {"detail": "not found"})
             return self.send(200, f.read_bytes(), CT.get(f.suffix, "application/octet-stream"))
+        if p == "/api/glass":
+            pr = profile_get()
+            try:
+                apps = Path("/tmp/amici-glass-apps").read_text().strip() == "1"
+            except Exception:
+                apps = False
+            running = subprocess.run(["pgrep", "-x", "picom"], capture_output=True).returncode == 0
+            return self.send(200, {"enabled": pr.get("glass") is not False, "blur": int(pr.get("glass_blur") or 2), "active": running, "apps": apps,
+                                   "available": shutil.which("picom") is not None, "forced_off": (CFG / "noglass").exists()})
         if p == "/api/hw":
             if not HW.exists():
                 sh(["sudo", "-n", "/usr/local/sbin/amici-hw-scan"])
@@ -1442,7 +1451,7 @@ class H(BaseHTTPRequestHandler):
         CFG.mkdir(parents=True, exist_ok=True)
         if p == "/api/profile":
             old = profile_get()
-            for k in ("keyboard", "clock24", "clock_date", "power"):  # служебные поля не затираем окнами, которые о них не знают
+            for k in ("keyboard", "clock24", "clock_date", "power", "glass", "glass_blur"):  # служебные поля не затираем окнами, которые о них не знают
                 if k not in b and k in old:
                     b[k] = old[k]
             PROFILE.write_text(json.dumps(b, ensure_ascii=False))
@@ -1483,16 +1492,20 @@ class H(BaseHTTPRequestHandler):
                 if c == 200 and d.get("data"):
                     merged = dict(d["data"])
                     # обои, выбранные на этом компьютере, и раскладка остаются только здесь
-                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power"):
+                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur"):
                         if local.get(k) is not None:
                             merged[k] = local[k]
                     PROFILE.write_text(json.dumps(merged, ensure_ascii=False))
                     apply_profile()
                     return self.send(200, {"ok": True, "data": merged})
                 return self.send(200, {"ok": False, "detail": "на сервере профиля пока нет"})
-            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power")}
+            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur")}
             c, d = remote("PUT", "/users/me/os-profile/", {"data": payload})
             return self.send(200, {"ok": c == 200, "detail": d.get("detail", "")})
+        if p == "/api/glass":
+            # настройки стекла уже записаны в профиль окном настроек: применяем (picom и при необходимости оболочка)
+            subprocess.Popen(["/usr/local/bin/amici-glass-apply"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return self.send(200, {"ok": True})
         if p == "/api/feedpanel":
             act = b.get("action")
             FEEDP["open"] = (not FEEDP["open"]) if act == "toggle" else (act == "open")

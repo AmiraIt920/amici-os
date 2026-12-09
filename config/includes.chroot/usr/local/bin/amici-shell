@@ -20,17 +20,18 @@ except Exception:
 BASE = "http://localhost:8765/ui/"
 # Док: только иконки, без панели. Окно обрезается по форме иконок (XShape), поэтому оно по-настоящему прозрачное без композитора.
 T, LG, GAP, PAD, BOT = 44, 52, 12, 14, 8
-ITEMS = [T, T, T, LG, T, T, T]          # файлы, браузер, чаты, меню, музыка, магазин, настройки (порядок как в dock.html)
+ITEMS = [T, T, T, T, T, T]               # файлы, браузер, чаты, музыка, магазин, настройки (порядок как в dock.html)
 DOCK_H = LG + BOT + 6                   # совпадает с местом, которое резервирует Openbox
 DOCK_W = PAD * 2 + sum(ITEMS) + GAP * (len(ITEMS) - 1)
 TOP_H = 52                    # верхняя панель (внутри desktop.html)
 PILL_H = DOCK_H - 4           # стеклянная пилюля дока
-DOCK_R, MENU_R = 20, 18       # скругления дока и всплывающих окон
+DOCK_R, MENU_R = 20, 20       # скругления дока и всплывающих окон
 MW, MH = 680, 560
 QW, QH = 380, 560
 
 
-COMP = False  # прозрачность окон не используется: док рисует кусок обоев под собой (работает без композитора)
+GLASS_APPS = os.environ.get("AMICI_GLASS_APPS") == "1"   # picom размывает ещё и окна ленты и чатов
+COMP = os.environ.get("AMICI_GLASS") == "1"   # настоящее стекло: прозрачные окна + размытие в picom. Иначе стекло из обоев
 
 
 def make(url, hint, x, y, w, h, below=False, above=False, alpha=False):
@@ -79,8 +80,8 @@ class Popup:
         self.name, self.w, self.h, self.anchor, self.r = name, w, h, anchor, radius
         self.api = "http://127.0.0.1:8765/api/" + name
         self.x, self.y = anchor(prim, w, h)
-        q = "?px=%d&py=%d&sw=%d&sh=%d&r=%d" % (self.x - prim.x, self.y - prim.y, prim.width, prim.height, radius)
-        self.win = make(BASE + page + q, Gdk.WindowTypeHint.UTILITY, 0, 0, w, h, above=True)
+        q = "?px=%d&py=%d&sw=%d&sh=%d&r=%d&t=26&real=%d" % (self.x - prim.x, self.y - prim.y, prim.width, prim.height, radius, int(COMP))
+        self.win = make(BASE + page + q, Gdk.WindowTypeHint.UTILITY, 0, 0, w, h, above=True, alpha=True)
         self.win.hide()
         self.win.connect("focus-out-event", self.close)
         self.win.connect("map-event", lambda *_a: self.shape())
@@ -88,6 +89,8 @@ class Popup:
 
     def shape(self):
         # скруглённые углы окна (без композитора это делается формой окна)
+        if COMP:
+            return   # углы скругляет picom
         try:
             gw = self.win.get_window()
             if cairo and gw is not None:
@@ -158,7 +161,9 @@ class FeedPanel:
             self.shape()
 
     def shape(self):
-        # скруглённые углы, как у панели
+        # скруглённые углы, как у панели (со стеклом их делает picom)
+        if COMP and GLASS_APPS:
+            return
         try:
             gw = self.win.get_window()
             if cairo and gw is not None:
@@ -176,6 +181,12 @@ class FeedPanel:
         win.set_skip_taskbar_hint(True)
         win.set_skip_pager_hint(True)
         win.set_resizable(False)
+        if COMP and GLASS_APPS:
+            vis = win.get_screen().get_rgba_visual()
+            if vis:
+                win.set_visual(vis)
+            win.set_app_paintable(True)
+            win.set_wmclass("amici-glass", "Amici-glass")
         h = self.height(g)
         win.set_default_size(self.W, h)
         win.set_size_request(self.W, h)
@@ -186,10 +197,12 @@ class FeedPanel:
             st.set_media_playback_requires_user_gesture(False)
         except Exception:
             pass
+        if COMP and GLASS_APPS:
+            view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
         if spoof:
-            spoof.load(view, "feed.html", embed=True)
+            spoof.load(view, "feed.html", embed=True, real=bool(COMP and GLASS_APPS))
         else:
-            view.load_uri(BASE + "feed.html?embed=1")
+            view.load_uri(BASE + "feed.html?embed=1" + ("&real=1" if COMP and GLASS_APPS else ""))
         view.set_size_request(self.W, h)
         win.add(view)
         win.connect("map-event", lambda *_a: self.shape())
@@ -261,9 +274,10 @@ class Dock:
         self.geo = prim
         self.x = prim.x + (prim.width - DOCK_W) // 2
         self.y = prim.y + prim.height - DOCK_H
-        q = "?T=%d&L=%d&G=%d&P=%d&H=%d&B=%d&px=%d&py=%d&sw=%d&sh=%d&r=%d" % (
-            T, LG, GAP, PAD, DOCK_H, BOT, self.x - prim.x, self.y - prim.y, prim.width, prim.height, DOCK_R)
-        self.win = make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, self.x, self.y, DOCK_W, DOCK_H, above=True)
+        q = "?T=%d&L=%d&G=%d&P=%d&H=%d&B=%d&px=%d&py=%d&sw=%d&sh=%d&r=%d&t=14&real=%d" % (
+            T, LG, GAP, PAD, DOCK_H, BOT, self.x - prim.x, self.y - prim.y, prim.width, prim.height, DOCK_R, int(COMP))
+        # со стеклом окно равно самой пилюле (picom размывает и скругляет ровно её)
+        self.win = make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, self.x, self.y, DOCK_W, PILL_H if COMP else DOCK_H, above=True, alpha=True)
         self.visible = True
         self.out_since = None
         self.win.connect("map-event", lambda *_a: self.shape())
@@ -271,7 +285,7 @@ class Dock:
 
     def shape(self):
         gw = self.win.get_window()
-        if not cairo or gw is None:
+        if COMP or not cairo or gw is None:
             return
         try:
             reg = dock_region(self.visible)
@@ -283,7 +297,10 @@ class Dock:
     def set_visible(self, v):
         if v != self.visible:
             self.visible = v
-            self.shape()
+            if COMP:  # спрятан: окно уезжает вниз, у края остаётся полоска в 3 пикселя
+                self.win.move(self.x, self.y + (0 if v else PILL_H - 3 + 4))
+            else:
+                self.shape()
 
     def tick(self):
         if STATE["mode"] != "auto":

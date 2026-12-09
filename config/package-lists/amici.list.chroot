@@ -119,3 +119,6 @@ python3-gi-cairo
 systemd-timesyncd
 xprintidle
 ffmpeg
+
+# --- v0.8: настоящее стекло (композитор с размытием) ---
+picom libgl1-mesa-dri

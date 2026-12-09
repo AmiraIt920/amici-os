@@ -28,7 +28,7 @@ def rd(name):
         return f.read()
 
 
-def build_html(page, embed=False):
+def build_html(page, embed=False, real=False):
     s = rd(page)
 
     def sc(m):
@@ -38,7 +38,7 @@ def build_html(page, embed=False):
         return "<script>" + t.replace("</script>", "<\\/script>") + "</script>"
     s = re.sub(r'<script src="/ui/([\w.-]+)"></script>', sc, s)
     s = re.sub(r'<link rel="stylesheet" href="/ui/([\w.-]+)">', lambda m: "<style>" + rd(m.group(1)) + "</style>", s)
-    head = "<script>" + BRIDGE_JS + ("window.__EMBED=true;" if embed else "") + "</script>"
+    head = "<script>" + BRIDGE_JS + ("window.__EMBED=true;" if embed else "") + ("window.__REAL=true;" if real else "") + "</script>"
     return s.replace("<head>", "<head>" + head, 1)
 
 
@@ -86,6 +86,6 @@ def attach(view):
     ucm.connect("script-message-received::amici", on_message, view)
 
 
-def load(view, page, embed=False):
+def load(view, page, embed=False, real=False):
     attach(view)
-    view.load_html(build_html(page, embed), site())
+    view.load_html(build_html(page, embed, real), site())

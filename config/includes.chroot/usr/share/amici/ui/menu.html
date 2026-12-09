@@ -4,13 +4,13 @@ body{gap:0}
 #q{width:100%;padding:12px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.45);box-shadow:inset 0 1px 2px rgba(40,60,120,.15);color:inherit;font-size:15px;outline:0;margin-bottom:6px}
 body.dark #q{border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.1)}
 #q::placeholder{color:inherit;opacity:.55}
-#list{flex:1;overflow:auto;padding-right:4px;scrollbar-width:none}#list::-webkit-scrollbar{display:none}
+#list{flex:1;min-height:0;overflow-y:scroll;padding-right:6px}#list::-webkit-scrollbar{width:8px}#list::-webkit-scrollbar-track{background:rgba(255,255,255,.12);border-radius:4px}#list::-webkit-scrollbar-thumb{background:rgba(110,120,170,.6);border-radius:4px;border:1px solid rgba(255,255,255,.35)}#list::-webkit-scrollbar-thumb:hover{background:rgba(90,100,170,.85)}
 h3{margin:12px 0 6px;font-size:12px;font-weight:500;letter-spacing:.6px;text-transform:uppercase;opacity:.65}
 .g{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
 .t{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:inherit;font:inherit;font-size:12px;padding:10px 4px;border-radius:16px;cursor:pointer;text-align:center}
 .t{transition:transform .14s,background .14s}.t:hover{background:rgba(255,255,255,.4);transform:translateY(-2px)}.t:hover .ico{transform:scale(1.06)}.ico{transition:transform .14s}
 body.dark .t:hover{background:rgba(255,255,255,.16)}
-.f{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(60,90,180,.2);font-size:14px}
+.f{flex:none;display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(60,90,180,.2);font-size:14px}
 body.dark .f{border-color:rgba(255,255,255,.15)}
 .f span.n{flex:1;opacity:.85;display:flex;align-items:center;gap:8px}
 </style></head><body class="light"><input id="q" placeholder="Найти приложение или раздел">

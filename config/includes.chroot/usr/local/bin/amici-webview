@@ -41,10 +41,6 @@ GLASS = page in GLASS_PAGES and glass_on()
 win = Gtk.Window(title=title)
 if GLASS:
     win.set_wmclass("amici-glass", "Amici-glass")   # по этому классу picom размывает окно
-    vis = win.get_screen().get_rgba_visual()
-    if vis:
-        win.set_visual(vis)
-    win.set_app_paintable(True)
 win.set_default_size(w, h)
 win.connect("destroy", Gtk.main_quit)
 view = WebKit2.WebView()
@@ -54,8 +50,6 @@ try:
     st.set_enable_mediasource(True)
 except Exception:
     pass
-if GLASS:
-    view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
 if page in SPOOF_PAGES:
     spoof.load(view, page, real=GLASS)
 else:

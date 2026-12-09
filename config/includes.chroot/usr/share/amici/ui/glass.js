@@ -9,8 +9,9 @@ var M=(TN/.2).toFixed(3);                       // доля от настрой�
 function gl(a){return 'calc('+a+'*var(--gl,.14)/.14)'}   // сила блика из настройки «Глянец» (--gl)
 var st=document.createElement('style');
 st.textContent='html,body{background:transparent!important}body{border:0!important}'
-+'#gl{position:fixed;inset:0;overflow:hidden;z-index:-1;background:'+(REAL?'transparent':'#a9bfe6')+';border-radius:'+R+'px}'
++'#gl{position:fixed;inset:0;overflow:hidden;z-index:-1;background:'+(REAL?'#dfe7ff':'#a9bfe6')+';border-radius:'+R+'px}'
 +'#gl canvas{position:absolute;max-width:none}'
++(REAL?'body.dark #gl{background:#181b38}':'')
 // стекло: лёгкая дымка, косой блик, яркая кромка
 +'#gl::after{content:"";position:absolute;inset:0;border-radius:'+R+'px;'
 +'background:linear-gradient(115deg,rgba(255,255,255,'+gl(.42)+') 0%,rgba(255,255,255,'+gl(.08)+') 28%,rgba(255,255,255,0) 52%,rgba(255,255,255,'+gl(.16)+') 100%),linear-gradient(180deg,rgba(255,255,255,'+gl(.3)+'),rgba(255,255,255,0) 46%),rgba(255,255,255,calc(var(--ga,.2)*'+M+'));'

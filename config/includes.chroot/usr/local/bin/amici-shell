@@ -31,7 +31,7 @@ QW, QH = 380, 560
 
 
 GLASS_APPS = os.environ.get("AMICI_GLASS_APPS") == "1"   # picom размывает ещё и окна ленты и чатов
-COMP = os.environ.get("AMICI_GLASS") == "1"   # настоящее стекло: прозрачные окна + размытие в picom. Иначе стекло из обоев
+COMP = os.environ.get("AMICI_GLASS") == "1"   # работает picom: он делает окна полупрозрачными и размывает фон. Иначе стекло из обоев
 
 
 def make(url, hint, x, y, w, h, below=False, above=False, alpha=False):
@@ -45,15 +45,8 @@ def make(url, hint, x, y, w, h, below=False, above=False, alpha=False):
     win.set_size_request(w, h)
     if below: win.set_keep_below(True)
     if above: win.set_keep_above(True)
-    if alpha and COMP:
-        vis = win.get_screen().get_rgba_visual()
-        if vis:
-            win.set_visual(vis)
-        win.set_app_paintable(True)
     view = WebKit2.WebView()
     view.get_settings().set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
-    if alpha and COMP:
-        view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
     view.load_uri(url)
     view.set_size_request(w, h)
     win.add(view)
@@ -81,7 +74,7 @@ class Popup:
         self.api = "http://127.0.0.1:8765/api/" + name
         self.x, self.y = anchor(prim, w, h)
         q = "?px=%d&py=%d&sw=%d&sh=%d&r=%d&t=26&real=%d" % (self.x - prim.x, self.y - prim.y, prim.width, prim.height, radius, int(COMP))
-        self.win = make(BASE + page + q, Gdk.WindowTypeHint.UTILITY, 0, 0, w, h, above=True, alpha=True)
+        self.win = make(BASE + page + q, Gdk.WindowTypeHint.UTILITY, 0, 0, w, h, above=True)
         self.win.hide()
         self.win.connect("focus-out-event", self.close)
         self.win.connect("map-event", lambda *_a: self.shape())
@@ -89,8 +82,6 @@ class Popup:
 
     def shape(self):
         # скруглённые углы окна (без композитора это делается формой окна)
-        if COMP:
-            return   # углы скругляет picom
         try:
             gw = self.win.get_window()
             if cairo and gw is not None:
@@ -161,9 +152,7 @@ class FeedPanel:
             self.shape()
 
     def shape(self):
-        # скруглённые углы, как у панели (со стеклом их делает picom)
-        if COMP and GLASS_APPS:
-            return
+        # скруглённые углы, как у панели
         try:
             gw = self.win.get_window()
             if cairo and gw is not None:
@@ -182,10 +171,6 @@ class FeedPanel:
         win.set_skip_pager_hint(True)
         win.set_resizable(False)
         if COMP and GLASS_APPS:
-            vis = win.get_screen().get_rgba_visual()
-            if vis:
-                win.set_visual(vis)
-            win.set_app_paintable(True)
             win.set_wmclass("amici-glass", "Amici-glass")
         h = self.height(g)
         win.set_default_size(self.W, h)
@@ -197,8 +182,6 @@ class FeedPanel:
             st.set_media_playback_requires_user_gesture(False)
         except Exception:
             pass
-        if COMP and GLASS_APPS:
-            view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
         if spoof:
             spoof.load(view, "feed.html", embed=True, real=bool(COMP and GLASS_APPS))
         else:
@@ -277,7 +260,7 @@ class Dock:
         q = "?T=%d&L=%d&G=%d&P=%d&H=%d&B=%d&px=%d&py=%d&sw=%d&sh=%d&r=%d&t=14&real=%d" % (
             T, LG, GAP, PAD, DOCK_H, BOT, self.x - prim.x, self.y - prim.y, prim.width, prim.height, DOCK_R, int(COMP))
         # со стеклом окно равно самой пилюле (picom размывает и скругляет ровно её)
-        self.win = make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, self.x, self.y, DOCK_W, PILL_H if COMP else DOCK_H, above=True, alpha=True)
+        self.win = make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, self.x, self.y, DOCK_W, DOCK_H, above=True)
         self.visible = True
         self.out_since = None
         self.win.connect("map-event", lambda *_a: self.shape())
@@ -285,7 +268,7 @@ class Dock:
 
     def shape(self):
         gw = self.win.get_window()
-        if COMP or not cairo or gw is None:
+        if not cairo or gw is None:
             return
         try:
             reg = dock_region(self.visible)
@@ -297,10 +280,7 @@ class Dock:
     def set_visible(self, v):
         if v != self.visible:
             self.visible = v
-            if COMP:  # спрятан: окно уезжает вниз, у края остаётся полоска в 3 пикселя
-                self.win.move(self.x, self.y + (0 if v else PILL_H - 3 + 4))
-            else:
-                self.shape()
+            self.shape()
 
     def tick(self):
         if STATE["mode"] != "auto":

@@ -4,9 +4,8 @@ var mo=new MutationObserver(function(){if(document.body&&!window.WIZ){document.b
 var REAL=/[?&]real=1/.test(location.search)||!!window.__REAL;
 if(REAL){window.NOWP=true;document.documentElement.classList.add('real');
  var rs=document.createElement('style');
- rs.textContent='html.real,html.real body,html.real body.emb,html.real body.emb.dark{background:transparent!important}'
- +'html.real body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,calc(.3*var(--gl,.14)/.14)),rgba(255,255,255,0) 45%),rgba(255,255,255,calc(var(--ga,.2)*.5))}'
- +'html.real body.dark::before{background:linear-gradient(115deg,rgba(255,255,255,calc(.14*var(--gl,.14)/.14)),rgba(255,255,255,0) 45%),rgba(14,16,42,calc(var(--ga,.2)*1.5))}'
+ rs.textContent='html.real body,html.real body.emb{background:linear-gradient(115deg,rgba(255,255,255,calc(.5*var(--gl,.14)/.14)),rgba(255,255,255,0) 45%),#dfe7ff!important}'
+ +'html.real body.dark,html.real body.emb.dark{background:linear-gradient(115deg,rgba(255,255,255,calc(.12*var(--gl,.14)/.14)),rgba(255,255,255,0) 45%),#181b38!important}'
  +'html.real body.light .card,html.real body.light .row{background:linear-gradient(115deg,rgba(255,255,255,calc(.4*var(--gl,.14)/.14)),rgba(255,255,255,calc(.08*var(--gl,.14)/.14)) 45%,rgba(255,255,255,calc(.16*var(--gl,.14)/.14))),rgba(255,255,255,calc(var(--ga,.2)*.9))!important;border:1px solid rgba(255,255,255,.75)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 6px 20px rgba(30,40,100,.12)!important}'
  +'html.real body.dark .card,html.real body.dark .row{background:linear-gradient(115deg,rgba(255,255,255,calc(.18*var(--gl,.14)/.14)),rgba(255,255,255,calc(.03*var(--gl,.14)/.14)) 45%,rgba(255,255,255,calc(.07*var(--gl,.14)/.14))),rgba(18,20,50,calc(var(--ga,.2)*1.6))!important;border:1px solid rgba(255,255,255,.26)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 6px 20px rgba(0,0,0,.2)!important}'
  +'html.real body.light .ci:hover,html.real body.light .ci.on{background:rgba(255,255,255,.4)}'

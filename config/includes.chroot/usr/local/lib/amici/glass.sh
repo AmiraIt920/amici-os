@@ -12,16 +12,18 @@ try:
     p = json.load(open(os.path.expanduser("~/.config/amici/profile.json")))
 except Exception:
     p = {}
-print(0 if p.get("glass") is False else 1, int(p.get("glass_blur") or 2))
+tr = p.get("transparency"); tr = 75 if tr is None else int(tr)
+op = max(55, min(100, round(100 - tr * 0.25)))
+print(0 if p.get("glass") is False else 1, int(p.get("glass_blur") or 2), op, min(100, op + 7))
 PY
 )
-  ON="${1:-1}"; LEV="${2:-2}"
+  ON="${1:-1}"; LEV="${2:-2}"; OP="${3:-82}"; OPA="${4:-89}"
   [ "$ON" = 1 ] || return 0
   [ -f "$D/noglass" ] && return 0
   command -v picom >/dev/null 2>&1 || return 0
   case "$LEV" in 1) S=3 ;; 3) S=12 ;; *) S=7 ;; esac
-  sed "s/^blur-strength = .*/blur-strength = $S;/" /usr/share/amici/picom.conf > "$D/picom.conf"
-  sed "s/^blur-strength = .*/blur-strength = $S;/" /usr/share/amici/picom-basic.conf > "$D/picom-basic.conf"
+  sed -e "s/^blur-strength = .*/blur-strength = $S;/" -e "s/@OPA@/$OPA/" -e "s/@OP@/$OP/" /usr/share/amici/picom.conf > "$D/picom.conf"
+  sed -e "s/^blur-strength = .*/blur-strength = $S;/" -e "s/@OPA@/$OPA/" -e "s/@OP@/$OP/" /usr/share/amici/picom-basic.conf > "$D/picom-basic.conf"
   picom --config "$D/picom.conf" >/tmp/amici-picom.log 2>&1 &
   PC=$!
   sleep 1.5

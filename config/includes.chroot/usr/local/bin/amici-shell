@@ -190,10 +190,31 @@ class FeedPanel:
         self.win.set_size_request(w, h)
         if child is not None:
             child.set_size_request(w, h)
-            child.set_zoom_level(k)
+            child.set_zoom_level(1.0)             # масштаб делает сама страница (см. __fit в feed.html): так содержимое всегда совпадает с окном
         self.win.resize(w, h)
         self.win.move(x, y)
         self.shape()
+        self.fit()
+
+    def design_w(self):
+        """Ширина области ленты в CSS-пикселях рабочего стола (то, что видит рамка в desktop.html)."""
+        r = self.rect
+        if r and r.get("w"):
+            return int(round(r["w"]))
+        return int(round(self.W / Z))
+
+    def fit(self):
+        child = self.win.get_child() if self.win is not None else None
+        if child is None:
+            return
+        js = "window.__DW=%d;window.__fit&&window.__fit()" % self.design_w()
+        try:
+            if spoof:
+                spoof.run_js(child, js)
+            else:
+                child.run_javascript(js, None, None, None)
+        except Exception:
+            pass
 
     def place(self, g):
         self.geo = g
@@ -234,8 +255,9 @@ class FeedPanel:
             spoof.load(view, "feed.html", embed=True, real=bool(COMP and GLASS_APPS))
         else:
             view.load_uri(BASE + "feed.html?embed=1" + ("&real=1" if COMP and GLASS_APPS else ""))
-        view.set_zoom_level(k)
+        view.set_zoom_level(1.0)
         view.set_size_request(w, h)
+        view.connect("load-changed", lambda v, ev: self.fit() if ev == WebKit2.LoadEvent.FINISHED else None)
         win.add(view)
         win.connect("map-event", lambda *_a: self.shape())
         self.win = win

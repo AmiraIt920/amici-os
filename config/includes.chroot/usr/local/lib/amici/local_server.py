@@ -1733,6 +1733,13 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if p == "/api/feedpanel":
             act = b.get("action")
+            if act == "rect":
+                r = b.get("rect") or {}
+                try:
+                    FEEDP["rect"] = {k: float(r[k]) for k in ("x", "y", "w", "h", "iw")}
+                except Exception:
+                    pass
+                return self.send(200, dict(FEEDP))
             FEEDP["open"] = (not FEEDP["open"]) if act == "toggle" else (act == "open")
             return self.send(200, dict(FEEDP))
         if p == "/api/menu":

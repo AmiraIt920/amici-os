@@ -25,16 +25,21 @@ var C=[
 ['Жизнь',[['Здоровье','pulse','web:/vita/'],['Финансы','wallet','app:finance'],['Объявления','tag','web:/classifieds/'],['Опросы','poll','web:/polls/']]],
 ['Система',[['Файлы','files','app:files'],['Терминал','terminal','app:terminal'],['Настройки','settings','app:settings'],['Bluetooth','bluetooth','app:bluetooth'],['Принтеры','printer','app:printers'],['Клавиатура','keyboard','app:keyboard'],['Экраны','display','app:displays'],['Драйверы','drivers','app:drivers'],['Обновления','update','app:updates'],['Установить Amici','install','app:install']]],
 ['О нас',[['Об Amici','info','web:/user/about/'],['Профиль на сайте','user','web:/user/profile/']]]];
+var APPS=[];
+function appTile(x){var ic=x.icon?'<img src="/api/appicon?id='+encodeURIComponent(x.id)+'" width="46" height="46" style="object-fit:contain">':ICON('code',46);return '<button class="t" data-a="desk:'+esc(x.id)+'">'+ic+esc(x.name)+'</button>'}
+function appSections(f){var cats=[],by={};APPS.forEach(function(x){if(f&&x.name.toLowerCase().indexOf(f)<0&&x.cat.toLowerCase().indexOf(f)<0)return;if(!by[x.cat]){by[x.cat]=[];cats.push(x.cat)}by[x.cat].push(x)});
+ return cats.map(function(c){return '<h3>Программы: '+esc(c)+'</h3><div class="g">'+by[c].map(appTile).join('')+'</div>'}).join('')}
+function loadApps(){fetch('/api/apps').then(function(r){return r.json()}).then(function(r){APPS=r.items||[];draw(q.value)}).catch(function(){})}
 function draw(f){f=(f||'').toLowerCase();document.getElementById('list').innerHTML=C.map(function(c){var it=c[1].filter(function(x){return !f||x[0].toLowerCase().indexOf(f)>-1||c[0].toLowerCase().indexOf(f)>-1});
- return it.length?'<h3>'+c[0]+'</h3><div class="g">'+it.map(function(x){return '<button class="t" data-a="'+x[2]+'">'+ICON(x[1],46)+x[0]+'</button>'}).join('')+'</div>':''}).join('')}
+ return it.length?'<h3>'+c[0]+'</h3><div class="g">'+it.map(function(x){return '<button class="t" data-a="'+x[2]+'">'+ICON(x[1],46)+x[0]+'</button>'}).join('')+'</div>':''}).join('')+appSections(f)}
 function run(a,btn){var k=a.split(':'),t=k[0],v=a.slice(t.length+1);
  if(t=='pw'){if(btn.dataset.c){api('POST','/api/power',{action:v});return}btn.dataset.c=1;var o=btn.textContent;btn.textContent='Подтвердить?';setTimeout(function(){delete btn.dataset.c;btn.textContent=o},3000);return}
  snd('click');api('POST','/api/menu',{action:'close'});
- if(t=='app')api('POST','/api/launch',{app:v});else if(t=='web')api('POST','/api/web',{path:v})}
+ if(t=='app')api('POST','/api/launch',{app:v});else if(t=='desk')api('POST','/api/launch',{app:'desk:'+v});else if(t=='web')api('POST','/api/web',{path:v})}
 document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(b)run(b.dataset.a,b)});
 var q=document.getElementById('q');q.oninput=function(){draw(q.value)};
 document.addEventListener('keydown',function(e){if(e.key=='Escape')api('POST','/api/menu',{action:'close'})});
-window.addEventListener('focus',function(){q.value='';draw();q.focus()});
+window.addEventListener('focus',function(){q.value='';draw();q.focus();loadApps()});
 fetch('/api/me').then(function(r){return r.json()}).then(function(m){if(m&&m.username)document.getElementById('who').innerHTML=avatar(m.avatar_url,m.username,26)+' '+esc(m.username)}).catch(function(){});
-draw();
+draw();loadApps();
 </script><script src="/ui/social.js"></script></body></html>

@@ -10,13 +10,23 @@ except Exception:  # без cairo док рисуется прямоугольн
     cairo = None
 import gi
 gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); gi.require_version("WebKit2", "4.1")
-from gi.repository import Gtk, Gdk, GLib, WebKit2
+from gi.repository import Gtk, Gdk, GLib, WebKit2, GdkPixbuf
+try:   # список открытых окон для дока
+    gi.require_version("Wnck", "3.0")
+    from gi.repository import Wnck
+except Exception:
+    Wnck = None
+import base64
 
 sys.path.insert(0, "/usr/local/lib/amici")
 try:
     import spoof
 except Exception:
     spoof = None
+try:
+    os.nice(4)
+except OSError:
+    pass
 BASE = "http://localhost:8765/ui/"
 # Док: только иконки, без панели. Окно обрезается по форме иконок (XShape), поэтому оно по-настоящему прозрачное без композитора.
 def _ui_scale():
@@ -151,7 +161,7 @@ class FeedPanel:
         self.geo = None
         self.timer = None
         self.api = "http://127.0.0.1:8765/api/feedpanel"
-        GLib.timeout_add(300, self.poll)
+        GLib.timeout_add(600, self.poll)
 
     def height(self, g):
         return max(300, g.height - self.PY - self.RES) - 2 * self.PADI - self.HEAD
@@ -239,7 +249,223 @@ class FeedPanel:
         return True
 
 
+class Osk:
+    """Экранная клавиатура: окно внизу экрана, которое не забирает фокус у приложений (клавиши уходят в то, что в фокусе)."""
+    def __init__(self, prim):
+        self.prim = prim
+        self.win = None
+        self.api = "http://127.0.0.1:8765/api/osk"
+        self.w = min(prim.width - S(40), S(1120))
+        self.h = S(310)
+        self.x = prim.x + (prim.width - self.w) // 2
+        self.y = prim.y + prim.height - DOCK_H - self.h - S(8)
+        GLib.timeout_add(500, self.poll)
+
+    def shape(self):
+        try:
+            gw = self.win.get_window()
+            if cairo and gw is not None:
+                reg = cairo.Region()
+                rrect(reg, 0, 0, self.w, self.h, MENU_R)
+                gw.shape_combine_region(reg, 0, 0)
+        except Exception:
+            pass
+
+    def build(self):
+        pr = self.prim
+        q = "?px=%d&py=%d&sw=%d&sh=%d&r=%d&t=26&real=%d&z=%g" % (self.x - pr.x, self.y - pr.y, pr.width, pr.height, MENU_R, int(COMP), Z)
+        win = Gtk.Window()
+        win.set_decorated(False)
+        win.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+        win.set_skip_taskbar_hint(True)
+        win.set_skip_pager_hint(True)
+        win.set_accept_focus(False)       # клик по клавиатуре не уводит фокус из приложения
+        win.set_focus_on_map(False)
+        win.set_resizable(False)
+        win.set_keep_above(True)
+        win.set_default_size(self.w, self.h)
+        win.set_size_request(self.w, self.h)
+        view = WebKit2.WebView()
+        try:
+            view.get_settings().set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+        except Exception:
+            pass
+        view.set_zoom_level(Z)
+        view.load_uri(BASE + "osk.html" + q)
+        view.set_size_request(self.w, self.h)
+        win.add(view)
+        win.connect("map-event", lambda *_a: self.shape())
+        self.win = win
+
+    def poll(self):
+        try:
+            want = json.loads(urllib.request.urlopen(self.api, timeout=0.5).read()).get("visible", False)
+        except Exception:
+            return True
+        shown = self.win is not None and self.win.get_visible()
+        try:
+            if want and not shown:
+                if self.win is None:
+                    self.build()
+                self.win.show_all()
+                self.win.move(self.x, self.y)
+                self.win.set_keep_above(True)
+            elif not want and shown:
+                self.win.hide()
+        except Exception:
+            pass
+        return True
+
+
+PINNED = ("files", "browser", "chat", "music", "store", "settings")
+TITLES = (("Чаты", "chat"), ("Мои коллекции", "music"), ("Магазин", "store"), ("Настройки", "settings"), ("Лента", "feed"),
+          ("Финансы", "wallet"), ("Wi-Fi", "wifi"), ("Профиль", "user"))
+
+
+class Tasks:
+    """Открытые программы для дока: libwnck сам сообщает об окнах, поэтому опроса нет и процессор не тратится."""
+    def __init__(self):
+        Wnck.set_client_type(Wnck.ClientType.PAGER)
+        self.scr = Wnck.Screen.get_default()
+        self.scr.force_update()
+        self.icons = {}
+        self.last = 0          # последнее активное окно программы (когда фокус у дока, активным оно уже не считается)
+        self.timer = None
+        self.scr.connect("window-opened", self.opened)
+        self.scr.connect("window-closed", self.changed)
+        self.scr.connect("active-window-changed", self.changed)
+        for w in self.scr.get_windows():
+            self.watch(w)
+        self.changed()
+
+    def watch(self, w):
+        for sig in ("name-changed", "state-changed", "icon-changed"):
+            try:
+                w.connect(sig, self.changed)
+            except Exception:
+                pass
+
+    def opened(self, _s, w):
+        self.watch(w)
+        self.changed()
+
+    def changed(self, *_a):
+        if not self.timer:
+            self.timer = GLib.timeout_add(150, self._fire)
+
+    def _fire(self):
+        self.timer = None
+        self.push()
+        return False
+
+    def eligible(self, w):
+        try:
+            if w.is_skip_tasklist() or w.get_pid() == os.getpid():
+                return False
+            t = w.get_window_type()
+            if t == Wnck.WindowType.NORMAL:
+                return True
+            return t == Wnck.WindowType.DIALOG and w.get_transient() is None
+        except Exception:
+            return False
+
+    def classify(self, w):
+        cls = (w.get_class_group_name() or "").lower()
+        ins = (w.get_class_instance_name() or "").lower()
+        both = cls + " " + ins
+        name = w.get_name() or ""
+        if "firefox" in both or "navigator" in both:
+            return "browser", "browser", "firefox"
+        if "thunar" in both:
+            return "files", "files", "thunar"
+        if "xfce4-terminal" in both:
+            return "", "terminal", "terminal"
+        if "amici" in both:
+            for pre, key in TITLES:
+                if name.startswith(pre):
+                    return (key if key in PINNED else ""), key, "amici-" + key
+            return "", "globe", "amici-" + name
+        return "", "", both.strip() or name
+
+    def icon(self, w):
+        xid = w.get_xid()
+        if xid in self.icons:
+            return self.icons[xid]
+        data = ""
+        try:
+            pb = w.get_icon()
+            if pb is not None:
+                if pb.get_width() > 64:
+                    pb = pb.scale_simple(64, 64, GdkPixbuf.InterpType.BILINEAR)
+                ok, buf = pb.save_to_bufferv("png", [], [])
+                if ok:
+                    data = "data:image/png;base64," + base64.b64encode(bytes(buf)).decode()
+        except Exception:
+            data = ""
+        self.icons[xid] = data
+        return data
+
+    def entries(self):
+        act = self.scr.get_active_window()
+        out = []
+        live = set()
+        for w in self.scr.get_windows():
+            if not self.eligible(w):
+                continue
+            xid = w.get_xid()
+            live.add(xid)
+            if act is not None and act.get_xid() == xid:
+                self.last = xid
+            pin, key, grp = self.classify(w)
+            out.append({"id": xid, "title": w.get_name() or "", "pin": pin, "key": key, "grp": grp,
+                        "icon": "" if key else self.icon(w), "active": bool(act is not None and act.get_xid() == xid),
+                        "min": bool(w.is_minimized())})
+        for k in list(self.icons):
+            if k not in live:
+                del self.icons[k]
+        if self.last not in live:
+            self.last = 0
+        return out
+
+    def push(self):
+        d = STATE.get("dock")
+        if not d:
+            return
+        try:
+            d.view.run_javascript("window.setRunning&&setRunning(%s)" % json.dumps(self.entries(), ensure_ascii=False), None, None, None)
+        except Exception:
+            pass
+
+    def toggle(self, ids):
+        wins = [w for w in self.scr.get_windows() if w.get_xid() in ids]
+        if not wins:
+            return
+        ts = Gtk.get_current_event_time() or 0
+        act = self.scr.get_active_window()
+        cur = act.get_xid() if act is not None else self.last
+        cur = cur if cur in ids else self.last
+        w = None
+        if cur in ids:
+            here = [x for x in wins if x.get_xid() == cur][0]
+            if len(wins) == 1:
+                if here.is_minimized():
+                    w = here
+                else:
+                    here.minimize()
+                    return
+            else:   # несколько окон одной программы: переходим к следующему
+                w = wins[(wins.index(here) + 1) % len(wins)]
+        else:
+            w = wins[0]
+        if w.is_minimized():
+            w.unminimize(ts)
+        w.activate(ts)
+
+
+TASKS = None
+
 FEED = FeedPanel()
+OSK = Osk(PRIM)
 
 STATE = {"wins": [], "dock": None, "mode": "reserve"}
 
@@ -259,12 +485,13 @@ def rrect(reg, x, y, w, h, r):
         reg.union(cairo.RectangleInt(x + inset, y + row, w - 2 * inset, 1))
 
 
-def dock_region(visible):
+def dock_region(visible, pw=None):
+    pw = pw or DOCK_W
     reg = cairo.Region()
     if visible:
-        rrect(reg, 0, 0, DOCK_W, PILL_H, DOCK_R)
+        rrect(reg, 0, 0, pw, PILL_H, DOCK_R)
     else:  # спрятан: остаётся тонкая полоска у нижнего края, к ней подводят мышь
-        reg.union(cairo.RectangleInt((DOCK_W - 120) // 2, DOCK_H - 3, 120, 3))
+        reg.union(cairo.RectangleInt((pw - 120) // 2, DOCK_H - 3, 120, 3))
     return reg
 
 
@@ -279,15 +506,54 @@ class Dock:
         self.win = make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, self.x, self.y, DOCK_W, DOCK_H, above=True, zoom=1.0)
         self.visible = True
         self.out_since = None
+        self.pw = DOCK_W                      # текущая ширина пилюли (растёт, когда открыты программы)
+        self.view = self.win.get_child()
         self.win.connect("map-event", lambda *_a: self.shape())
+        self.view.connect("notify::title", self.on_title)
+        self.view.connect("load-changed", self.on_load)
         GLib.idle_add(lambda: (self.shape(), False)[1])
+
+    def on_load(self, _v, ev):
+        if ev == WebKit2.LoadEvent.FINISHED and TASKS:
+            TASKS.push()
+
+    def on_title(self, v, _p):
+        # страница дока сообщает оболочке: «#N{json}»
+        t = v.get_title() or ""
+        i = t.find("{")
+        if not t.startswith("#") or i < 0:
+            return
+        try:
+            m = json.loads(t[i:])
+        except ValueError:
+            return
+        if m.get("t") == "w":
+            self.set_width(int(m.get("w") or 0))
+        elif m.get("t") == "win" and TASKS:
+            TASKS.toggle([int(x) for x in (m.get("ids") or [])])
+
+    def set_width(self, pw):
+        pw = int(max(DOCK_W, min(pw, self.geo.width - S(16))))
+        if pw == self.pw:
+            return
+        self.pw = pw
+        self.x = self.geo.x + (self.geo.width - pw) // 2
+        self.view.set_size_request(pw, DOCK_H)
+        self.win.set_size_request(pw, DOCK_H)
+        self.win.resize(pw, DOCK_H)
+        self.win.move(self.x, self.y)
+        self.shape()
+        try:
+            self.view.run_javascript("window.glassMove&&glassMove(%d,%d)" % (self.x - self.geo.x, self.y - self.geo.y), None, None, None)
+        except Exception:
+            pass
 
     def shape(self):
         gw = self.win.get_window()
         if not cairo or gw is None:
             return
         try:
-            reg = dock_region(self.visible)
+            reg = dock_region(self.visible, self.pw)
             gw.shape_combine_region(reg, 0, 0)
             gw.input_shape_combine_region(reg, 0, 0)
         except Exception:
@@ -307,8 +573,8 @@ class Dock:
         except Exception:
             return
         bottom = self.geo.y + self.geo.height
-        inside = self.x - 10 <= px < self.x + DOCK_W + 10 and py >= bottom - DOCK_H - 6
-        edge = py >= bottom - 2 and self.x - 120 <= px < self.x + DOCK_W + 120
+        inside = self.x - 10 <= px < self.x + self.pw + 10 and py >= bottom - DOCK_H - 6
+        edge = py >= bottom - 2 and self.x - 120 <= px < self.x + self.pw + 120
         busy = MENU_OPEN()
         if self.visible:
             if inside or busy:
@@ -375,6 +641,11 @@ poll_mode()
 layout()
 GLib.timeout_add(120, dock_tick)
 GLib.timeout_add(2000, poll_mode)
+if Wnck is not None:
+    try:
+        TASKS = Tasks()
+    except Exception:
+        TASKS = None
 disp = Gdk.Display.get_default()
 disp.connect("monitor-added", relayout_later)
 disp.connect("monitor-removed", relayout_later)

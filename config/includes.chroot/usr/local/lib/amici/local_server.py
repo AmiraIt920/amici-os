@@ -197,9 +197,14 @@ def audio_env():
     return e
 
 
+def _low(cmd):
+    # фоновые опросы системы идут с низким приоритетом: видео и приложения важнее
+    return (["nice", "-n", "15"] + list(cmd)) if shutil.which("nice") else list(cmd)
+
+
 def arun(cmd, t=8):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, env=audio_env())
+        r = subprocess.run(_low(cmd), capture_output=True, text=True, timeout=t, env=audio_env())
         return r.returncode, r.stdout + r.stderr
     except Exception as e:
         return 1, str(e)
@@ -207,7 +212,7 @@ def arun(cmd, t=8):
 
 def run(cmd, t=8, inp=None):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t, input=inp, env=ENV_C)
+        r = subprocess.run(_low(cmd), capture_output=True, text=True, timeout=t, input=inp, env=ENV_C)
         return r.returncode, r.stdout + r.stderr
     except Exception as e:
         return 1, str(e)
@@ -433,7 +438,7 @@ def sinks():
     return out or pw_sinks()
 
 
-AUDIO = {"hdmi": "", "retry": 0, "manual": ""}
+AUDIO = {"hdmi": "", "retry": 0, "manual": "", "skip": 0, "idle_ok": False}
 
 
 def alog(msg):
@@ -528,7 +533,15 @@ def audio_step():
     """HDMI подключён -> звук на телевизор; отключён -> обратно на динамики ноутбука."""
     if not profile_flag("auto_hdmi"):
         return
+    now = time.time()
+    if now < AUDIO.get("skip", 0):
+        return
     video = bool(DISP.get("hdmi"))
+    # ничего не подключено и ничего не менялось: проверяем редко (pactl и pw-dump тяжёлые для слабых процессоров)
+    if not video and not AUDIO["hdmi"] and AUDIO["retry"] == 0 and AUDIO.get("idle_ok"):
+        AUDIO["skip"] = now + 15
+        AUDIO["idle_ok"] = False
+        return
     sk = sinks()
     hd = [x for x in sk if x["hdmi"] and (x["available"] or video)]
     if hd or video:
@@ -547,6 +560,8 @@ def audio_step():
             if default != target:
                 alog("звук -> %s" % target)
             set_sink(target)
+        elif AUDIO["retry"] == 0:
+            AUDIO["skip"] = now + 12    # всё на месте: следующая проверка не скоро
     elif AUDIO["hdmi"] and not video:
         alog("HDMI отключён, возвращаю динамики")
         AUDIO.update(hdmi="", retry=0, manual="")
@@ -554,6 +569,8 @@ def audio_step():
         other = [x for x in sinks() if not x["hdmi"]]
         if other:
             set_sink(other[0]["name"])
+    elif not video:
+        AUDIO["idle_ok"] = True
 
 
 # ───────────────────────── экраны (HDMI, ТВ, проектор) ─────────────────────────
@@ -658,7 +675,26 @@ def displays_info():
 DISP = {"sig": None, "hdmi": False}
 
 
+def drm_sig():
+    """Какие разъёмы подключены (читаем /sys/class/drm: без запуска программ). None, если узнать нельзя."""
+    try:
+        out = []
+        for d in sorted(os.listdir("/sys/class/drm")):
+            p = "/sys/class/drm/%s/status" % d
+            if os.path.exists(p) and open(p).read().strip() == "connected":
+                out.append(d)
+        return tuple(out)
+    except OSError:
+        return None
+
+
 def display_step():
+    sig0 = drm_sig()
+    if sig0 is not None and DISP["sig"] is not None and sig0 == DISP.get("drm"):
+        return   # ничего не менялось: xrandr не запускаем
+    DISP["drm"] = sig0
+    AUDIO["skip"] = 0
+    AUDIO["idle_ok"] = False
     outs = xr_query()
     DISP["hdmi"] = any(o["connected"] and o["name"].upper().startswith(("HDMI", "DP")) and not is_internal(o["name"]) for o in outs)
     sig = tuple(sorted(o["name"] for o in outs if o["connected"]))
@@ -973,18 +1009,143 @@ def update_job():
     UPD["data"] = None
 
 
+# ───────────────────────── установленные программы (для меню) ─────────────────────────
+APP_DIRS = ["/usr/share/applications", "/usr/local/share/applications", str(Path.home() / ".local/share/applications")]
+APP_HIDE_EXEC = {"thunar", "firefox-esr", "firefox", "xfce4-terminal", "calamares", "calamares_polkit", "onboard", "pavucontrol",
+                 "nm-connection-editor", "lightdm-gtk-greeter-settings", "xdg-open"}
+APP_CATS = [("AudioVideo", "Видео и музыка"), ("Audio", "Видео и музыка"), ("Video", "Видео и музыка"), ("Graphics", "Графика"),
+            ("Office", "Офис"), ("Game", "Игры"), ("Network", "Интернет"), ("Development", "Разработка"),
+            ("Education", "Обучение"), ("Utility", "Утилиты"), ("System", "Утилиты")]
+APPS_CACHE = {"key": None, "items": []}
+ICON_CACHE = {}
+
+
+def _parse_desktop(path):
+    ent, on = {}, False
+    try:
+        for line in open(path, encoding="utf8", errors="replace"):
+            line = line.strip()
+            if line.startswith("["):
+                on = line == "[Desktop Entry]"
+                continue
+            if on and "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                ent[k.strip()] = v.strip()
+    except OSError:
+        return None
+    return ent
+
+
+def _exec_args(ent):
+    ex = re.sub(r"%[a-zA-Z]", "", (ent.get("Exec") or "").replace("%%", "%%PCT%%")).replace("%%PCT%%", "%")
+    try:
+        import shlex
+        args = shlex.split(ex)
+    except ValueError:
+        args = ex.split()
+    if args and ent.get("Terminal", "").lower() == "true":
+        args = ["xfce4-terminal", "-x"] + args
+    return args
+
+
+def desktop_apps():
+    key = []
+    for d in APP_DIRS:
+        try:
+            key.append((d, os.stat(d).st_mtime))
+        except OSError:
+            key.append((d, 0))
+    if APPS_CACHE["key"] == key:
+        return APPS_CACHE["items"]
+    seen, items = set(), []
+    for d in reversed(APP_DIRS):   # пользовательские записи перекрывают системные
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for fn in names:
+            if not fn.endswith(".desktop"):
+                continue
+            ent = _parse_desktop(os.path.join(d, fn))
+            if not ent or ent.get("Type", "Application") != "Application":
+                continue
+            if ent.get("NoDisplay", "").lower() == "true" or ent.get("Hidden", "").lower() == "true":
+                continue
+            only = [x for x in ent.get("OnlyShowIn", "").split(";") if x]
+            if only and "Amici" not in only:
+                continue
+            if "Amici" in ent.get("NotShowIn", "").split(";"):
+                continue
+            cats = [x for x in ent.get("Categories", "").split(";") if x]
+            if "Settings" in cats or "DesktopSettings" in cats or "Screensaver" in cats:
+                continue
+            args = _exec_args(ent)
+            if not args:
+                continue
+            base = os.path.basename(args[0] if args[0] != "env" and len(args) < 2 else (args[1] if args[0] == "env" else args[0]))
+            if base in APP_HIDE_EXEC or base.startswith("amici-") or fn.startswith(("xfce", "org.xfce", "nm-", "amici-")):
+                continue
+            cat = "Другое"
+            for k, v in APP_CATS:
+                if k in cats:
+                    cat = v
+                    break
+            name = ent.get("Name[ru]") or ent.get("Name") or fn[:-8]
+            items.append({"id": fn, "name": name, "cat": cat, "icon_name": ent.get("Icon", ""), "args": args})
+            seen.add(fn)
+    items.sort(key=lambda x: (x["cat"], x["name"].lower()))
+    APPS_CACHE["key"], APPS_CACHE["items"] = key, items
+    return items
+
+
+def app_icon_path(name):
+    if not name:
+        return None
+    if name in ICON_CACHE:
+        return ICON_CACHE[name]
+    found = None
+    if name.startswith("/"):
+        if os.path.isfile(name) and name.startswith(("/usr/share/", "/usr/local/share/", str(Path.home()))) and name.endswith((".png", ".svg")):
+            found = name
+    elif re.fullmatch(r"[A-Za-z0-9._+-]+", name):
+        for sz in ("64x64", "48x48", "128x128", "96x96", "256x256", "32x32", "scalable"):
+            for ext in ("png", "svg"):
+                for base in ("/usr/share/icons/hicolor", str(Path.home() / ".local/share/icons/hicolor")):
+                    p = "%s/%s/apps/%s.%s" % (base, sz, name, ext)
+                    if os.path.isfile(p):
+                        found = p
+                        break
+                if found:
+                    break
+            if found:
+                break
+        if not found:
+            for ext in ("png", "svg"):
+                p = "/usr/share/pixmaps/%s.%s" % (name, ext)
+                if os.path.isfile(p):
+                    found = p
+                    break
+    ICON_CACHE[name] = found
+    return found
+
+
 # ───────────────────────── статус для верхней панели ─────────────────────────
 STATUS = {}
 MEDIA = {"seq": 0, "action": "", "who": "", "poll": 0.0}
 
 
 def status_loop():
+    n = 0
     while True:
         try:
-            STATUS.update({"battery": get_battery(), "net": get_net(), "volume": get_volume(), "bt": bt_brief(),
-                           "t": time.time()})
+            st = {"battery": get_battery(), "volume": get_volume(), "t": time.time()}
+            if n % 5 == 0 or "net" not in STATUS:   # сеть и Bluetooth: раз в 20 секунд (каждый опрос запускает программы и мешает видео)
+                st["net"] = get_net()
+                st["bt"] = bt_brief()
+            STATUS.update(st)
         except Exception:
             pass
+        n += 1
         time.sleep(4)
 
 
@@ -1227,6 +1388,44 @@ def to_int(v, d=0):
         return d
 
 
+OSK = {"visible": False}
+
+
+def kbd_count():
+    """Сколько физических клавиатур подключено (по /proc/bus/input/devices): у настоящей есть светодиоды и EV=120013."""
+    try:
+        txt = open("/proc/bus/input/devices", encoding="utf8", errors="replace").read()
+    except Exception:
+        return None
+    n = 0
+    for blk in txt.strip().split("\n\n"):
+        h = re.search(r"H: Handlers=(.*)", blk)
+        b = re.search(r"B: EV=(\w+)", blk)
+        if h and b and " kbd" in " " + h.group(1) and "leds" in h.group(1) and b.group(1).lower() == "120013":
+            n += 1
+    return n
+
+
+def osk_watch():
+    """Клавиатуру отсоединили: показываем экранную. Подключили обратно: прячем."""
+    last = kbd_count()
+    while True:
+        time.sleep(2)
+        n = kbd_count()
+        if n is None:
+            continue
+        try:
+            auto = profile_get().get("osk_auto") is not False
+        except Exception:
+            auto = True
+        if last is not None and auto:
+            if last > 0 and n == 0:
+                OSK["visible"] = True
+            elif last == 0 and n > 0:
+                OSK["visible"] = False
+        last = n
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -1301,6 +1500,9 @@ class H(BaseHTTPRequestHandler):
             if UI.resolve() not in f.parents or not f.is_file():
                 return self.send(404, {"detail": "not found"})
             return self.send(200, f.read_bytes(), CT.get(f.suffix, "application/octet-stream"))
+        if p == "/api/osk":
+            return self.send(200, {"visible": OSK["visible"], "auto": profile_get().get("osk_auto") is not False,
+                                   "keys": shutil.which("xdotool") is not None})
         if p == "/api/glass":
             pr = profile_get()
             try:
@@ -1350,6 +1552,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/status":
             d = dict(STATUS)
             d["kbd"] = kbd_current()
+            d["osk"] = OSK["visible"]
             return self.send(200, d)
         if p == "/api/stickers":
             return self.send(200, json.loads(STICKERS.read_text()) if STICKERS.exists() else {"items": []})
@@ -1375,6 +1578,15 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, about())
         if p == "/api/store":
             return self.send(200, {"items": store_items()})
+        if p == "/api/apps":
+            return self.send(200, {"items": [{"id": x["id"], "name": x["name"], "cat": x["cat"], "icon": bool(app_icon_path(x["icon_name"]))}
+                                             for x in desktop_apps()]})
+        if p == "/api/appicon":
+            it = next((x for x in desktop_apps() if x["id"] == q.get("id")), None)
+            f = app_icon_path(it["icon_name"]) if it else None
+            if not f:
+                return self.send(404, {"detail": "not found"})
+            return self.send(200, Path(f).read_bytes(), CT.get(Path(f).suffix, "application/octet-stream"))
         if p == "/api/chats":
             c, d = remote("GET", "/chats/")
             return self.send(200 if c == 200 else 401, d)
@@ -1451,7 +1663,7 @@ class H(BaseHTTPRequestHandler):
         CFG.mkdir(parents=True, exist_ok=True)
         if p == "/api/profile":
             old = profile_get()
-            for k in ("keyboard", "clock24", "clock_date", "power", "glass", "glass_blur", "ui_scale"):  # служебные поля не затираем окнами, которые о них не знают
+            for k in ("keyboard", "clock24", "clock_date", "power", "glass", "glass_blur", "ui_scale", "osk_auto"):  # служебные поля не затираем окнами, которые о них не знают
                 if k not in b and k in old:
                     b[k] = old[k]
             PROFILE.write_text(json.dumps(b, ensure_ascii=False))
@@ -1492,16 +1704,26 @@ class H(BaseHTTPRequestHandler):
                 if c == 200 and d.get("data"):
                     merged = dict(d["data"])
                     # обои, выбранные на этом компьютере, и раскладка остаются только здесь
-                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur", "ui_scale"):
+                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur", "ui_scale", "osk_auto"):
                         if local.get(k) is not None:
                             merged[k] = local[k]
                     PROFILE.write_text(json.dumps(merged, ensure_ascii=False))
                     apply_profile()
                     return self.send(200, {"ok": True, "data": merged})
                 return self.send(200, {"ok": False, "detail": "на сервере профиля пока нет"})
-            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur", "ui_scale")}
+            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur", "ui_scale", "osk_auto")}
             c, d = remote("PUT", "/users/me/os-profile/", {"data": payload})
             return self.send(200, {"ok": c == 200, "detail": d.get("detail", "")})
+        if p == "/api/osk":
+            act = b.get("action")
+            OSK["visible"] = (not OSK["visible"]) if act == "toggle" else (act == "show")
+            return self.send(200, {"visible": OSK["visible"]})
+        if p == "/api/osk/key":
+            k = str(b.get("key", ""))
+            if not re.match(r"^[A-Za-z0-9_]{1,24}$", k) or not shutil.which("xdotool"):
+                return self.send(400, {"ok": False})
+            subprocess.Popen(["xdotool", "key", k], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return self.send(200, {"ok": True})
         if p == "/api/scale":
             subprocess.Popen(["/usr/local/bin/amici-scale-apply"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             return self.send(200, {"ok": True})
@@ -1539,6 +1761,16 @@ class H(BaseHTTPRequestHandler):
             c, d = remote(m, path, (b.get("b") or {}) if m in ("POST", "PATCH") else None, timeout=30)
             return self.send(200, {"code": c, "data": d})
         if p == "/api/launch":
+            app = str(b.get("app") or "")
+            if app.startswith("desk:"):
+                it = next((x for x in desktop_apps() if x["id"] == app[5:]), None)
+                if not it:
+                    return self.send(400, {"detail": "программа не найдена"})
+                try:
+                    subprocess.Popen(it["args"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except OSError as e:
+                    return self.send(200, {"ok": False, "detail": str(e)})
+                return self.send(200, {"ok": True})
             cmd = APPS.get(b.get("app"))
             if not cmd:
                 return self.send(400, {"detail": "неизвестное приложение"})
@@ -1729,4 +1961,5 @@ if __name__ == "__main__":
         threading.Thread(target=V6(("::1", PORT), H).serve_forever, daemon=True).start()
     except Exception:
         pass
+    threading.Thread(target=osk_watch, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

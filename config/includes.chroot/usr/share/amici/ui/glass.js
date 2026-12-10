@@ -27,4 +27,6 @@ window.onWallpaper=function(u){if(REAL)return;var im=new Image();im.onload=funct
  cv.width=w;cv.height=h;var x=cv.getContext('2d'),s=Math.max(W/im.width,H/im.height),dw=im.width*s/k,dh=im.height*s/k;
  x.imageSmoothingEnabled=true;x.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);
  cv.style.cssText='left:'+(-px)+'px;top:'+(-py)+'px;width:'+W+'px;height:'+H+'px;filter:saturate(1.7) brightness(1.06)'};im.src=u};
+// окно дока меняет ширину и сдвигается: переносим кусок обоев под новое место
+window.glassMove=function(nx,ny){px=nx/Z;py=ny/Z;if(cv.style.width){cv.style.left=(-px)+'px';cv.style.top=(-py)+'px'}};
 })();

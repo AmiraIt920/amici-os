@@ -84,14 +84,16 @@ bluetooth:function(){var jobT=0;
   $('c').innerHTML=h;if($('bp'))$('bp').onclick=function(){api('POST','/api/bt/power',{on:!b.powered}).then(ld)};if($('bs'))$('bs').onclick=function(){api('POST','/api/bt/scan').then(ld)}})}
  ld();every(function(){if(!document.activeElement||document.activeElement.tagName!='INPUT')ld()},3000);
  window.btJob=function(){if(jobT)return;jobT=setInterval(function(){api('GET','/api/bt/job').then(function(j){var e=$('bj');if(e)e.innerHTML=(j.passkey?'<span class="big">'+esc(j.passkey)+'</span> ':'')+esc(j.msg||'');if(j.state!='running'){clearInterval(jobT);jobT=0;ld()}})},1000)}},
-keyboard:function(){stopT();api('GET','/api/kbd').then(function(k){var h='<h2>Клавиатура</h2><div class="sec" style="margin-top:0">Раскладки (до 4)</div>';
+keyboard:function(){stopT();Promise.all([api('GET','/api/kbd'),api('GET','/api/profile')]).then(function(r){var k=r[0],pf=r[1]||{};var h='<h2>Клавиатура</h2><div class="sec" style="margin-top:0">Раскладки (до 4)</div>';
  h+=k.layouts.map(function(c,i){var n=(k.all.filter(function(a){return a.code==c})[0]||{}).name||c;return '<div class="it2"><div class="m"><b style="font-weight:500">'+esc(n)+'</b><small>'+esc(c)+(i==0?' · основная':'')+'</small></div>'+(k.layouts.length>1?'<button class="btn sm" data-kr="'+c+'">Убрать</button>':'')+'</div>'}).join('');
  h+='<div class="rg"><select class="t" id="ks">'+k.all.filter(function(a){return k.layouts.indexOf(a.code)<0}).map(function(a){return '<option value="'+a.code+'">'+esc(a.name)+'</option>'}).join('')+'</select><button class="btn pri" id="ka">Добавить язык</button></div>';
  h+='<div class="sec">Переключение раскладки</div>'+k.toggles.map(function(t){return chip(esc(t.name),'data-kt="'+t.id+'"',t.id==k.toggle)}).join('')+'<div class="hint">Текущая раскладка показана в верхней панели, по клику на неё она тоже переключается.</div>';
+ h+='<div class="sec">Экранная клавиатура</div>'+chip('Включать автоматически, когда клавиатуру отсоединяют','id="oa"',pf.osk_auto!==false)+'<button class="btn pri" id="os" style="margin-top:8px">Показать экранную клавиатуру</button><div class="hint">Значок клавиатуры есть и в верхней панели рядом с Wi‑Fi и Bluetooth.</div>';
  h+='<div class="sec">Проверка</div><input class="t" placeholder="Напиши что-нибудь, чтобы проверить раскладки">';
  $('c').innerHTML=h;
  function save(l,t){api('POST','/api/kbd',{layouts:l,toggle:t}).then(function(){sec.keyboard()})}
  $('ka').onclick=function(){if(k.layouts.length>=4)return;save(k.layouts.concat([$('ks').value]),k.toggle)};
+ $('oa').onclick=function(){upd(function(p){p.osk_auto=p.osk_auto===false;return p}).then(function(){sec.keyboard()})};$('os').onclick=function(){api('POST','/api/osk',{action:'show'})};
  window.kbSave=save;window.kbK=k})},
 power:function(){stopT();var SC=[1,2,5,10,15,30,60,0],SU=[0,15,30,60,120];
  function lab(m,never){return m==0?never:(m>=60?(m/60)+' ч':m+' мин')}

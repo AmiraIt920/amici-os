@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Клавиатура</title><link rel="stylesheet" href="/ui/popup.css"><script src="/ui/icons.js"></script><script src="/ui/glass.js"></script><script src="/ui/theme.js"></script>
+<style>
+html,body{margin:0!important;padding:0!important;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none;font-family:Inter,system-ui,"Noto Sans",sans-serif}
+#kb{position:absolute;inset:0;padding:8px 12px 12px;display:flex;flex-direction:column;gap:7px}
+.top{display:flex;align-items:center;gap:6px;height:30px;flex:none}
+.top .t{font-size:13px;font-weight:600;opacity:.7;margin-right:6px}.top .sp{flex:1}
+.lg,.hd{font:inherit;font-size:13px;font-weight:600;color:inherit;border:1px solid rgba(120,130,190,.5);background:rgba(255,255,255,.35);border-radius:14px;padding:4px 13px;cursor:pointer}
+.lg.on{background:#6366f1;border-color:#6366f1;color:#fff}
+.hd{padding:4px 14px}
+.row{display:flex;gap:7px;flex:1;min-height:0}
+.k{flex:1;min-width:0;border-radius:11px;border:1px solid rgba(255,255,255,.8);background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.46));box-shadow:0 2px 0 rgba(60,70,130,.28),inset 0 1px 0 #fff;font:inherit;font-size:21px;color:#1d1b3a;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;touch-action:manipulation}
+body.dark .k{color:#fff;border-color:rgba(255,255,255,.28);background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.1));box-shadow:0 2px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+.k.f{background:linear-gradient(180deg,rgba(150,160,220,.55),rgba(120,130,200,.4));font-size:16px;font-weight:600}
+body.dark .k.f{background:linear-gradient(180deg,rgba(150,160,230,.35),rgba(110,120,200,.22))}
+.k.on{background:linear-gradient(180deg,#7a7cf5,#5a5ce0);color:#fff;border-color:#5a5ce0}
+.k.p{transform:translateY(2px);box-shadow:0 0 0 rgba(0,0,0,0),inset 0 1px 3px rgba(40,50,120,.4);filter:brightness(.93)}
+</style></head><body>
+<div id="kb"></div>
+<script>
+var LAY={en:{n:'EN',r:['qwertyuiop','asdfghjkl','zxcvbnm']},ru:{n:'RU',r:['йцукенгшщзхъ','фывапролджэ','ячсмитьбюё']},ua:{n:'UA',r:['йцукенгшщзхї','фівапролджє','ячсмитьбюґ']}};
+var MAP={us:'en',gb:'en',ru:'ru',by:'ru',kz:'ru',ua:'ua'};
+var SYM=['~!@#$%^&*()','-_=+[]{}\\|',';:\'",.<>/?'];
+var langs=['en','ru'],li=0,shift=0,sym=false; // shift: 0 нет, 1 один раз, 2 постоянно (Caps)
+function ks(ch){var c=ch.codePointAt(0).toString(16).toUpperCase();while(c.length<4)c='0'+c;return 'U'+c}
+function send(k){api('POST','/api/osk/key',{key:k})}
+function key(label,cls,act,fl){return '<button class="k'+(cls?' '+cls:'')+'" data-a="'+act+'"'+(fl?' style="flex:'+fl+'"':'')+'>'+label+'</button>'}
+function ch(c){var u=shift?c.toUpperCase():c;return key(u,'', 'c:'+u)}
+function draw(){var L=LAY[langs[li]],h='<div class="top"><span class="t">Экранная клавиатура</span>'+langs.map(function(l,i){return '<button class="lg'+(i==li?' on':'')+'" data-a="lang:'+i+'">'+LAY[l].n+'</button>'}).join('')+'<span class="sp"></span><button class="hd" data-a="hide" title="Скрыть">⌄ Скрыть</button></div>';
+ var d='1234567890'.split('').map(function(c){return key(c,'','c:'+c)}).join('')+key('⌫','f','k:BackSpace',1.7);
+ h+='<div class="row">'+d+'</div>';
+ var r1,r2,r3;
+ if(sym){r1=SYM[0];r2=SYM[1];r3=SYM[2]}else{r1=L.r[0];r2=L.r[1];r3=L.r[2]}
+ var m=function(s,f){return s.split('').map(f).join('')};
+ var f=sym?function(c){return key(c,'','c:'+c)}:ch;
+ h+='<div class="row">'+key('Tab','f','k:Tab',1.4)+m(r1,f)+'</div>';
+ h+='<div class="row">'+m(r2,f)+key('Enter ↵','f','k:Return',1.9)+'</div>';
+ h+='<div class="row">'+(sym?'':key('⇧',shift?'f on':'f','shift',1.7))+m(r3,f)+(sym?'':key('⇧',shift?'f on':'f','shift',1.7))+'</div>';
+ h+='<div class="row">'+key(sym?'ABC':'?123','f','sym',1.5)+key('🌐 '+LAY[langs[li]].n,'f','next',1.3)+key(',','','c:,')+key('Пробел','','k:space',5)+key('.','','c:.')+key('←','f','k:Left')+key('→','f','k:Right')+key('Esc','f','k:Escape')+'</div>';
+ $('kb').innerHTML=h}
+function $(i){return document.getElementById(i)}
+function act(a){var t=a.split(':'),x=t[0],v=t.slice(1).join(':');
+ if(x=='c'){send(ks(v));if(shift==1){shift=0;draw()}}
+ else if(x=='k')send(v);
+ else if(x=='shift'){shift=shift==0?1:(shift==1?2:0);draw()}
+ else if(x=='sym'){sym=!sym;draw()}
+ else if(x=='lang'){li=+v;shift=0;draw()}
+ else if(x=='next'){li=(li+1)%langs.length;shift=0;draw()}
+ else if(x=='hide')api('POST','/api/osk',{action:'hide'})}
+var rep=null,repT=null;
+function stop(){clearTimeout(repT);clearInterval(rep);document.querySelectorAll('.k.p').forEach(function(b){b.classList.remove('p')})}
+document.addEventListener('pointerdown',function(e){var b=e.target.closest('[data-a]');if(!b)return;e.preventDefault();b.classList.add('p');var a=b.dataset.a;act(a);
+ if(a=='k:BackSpace'||a=='k:Left'||a=='k:Right'){repT=setTimeout(function(){rep=setInterval(function(){send(a.slice(2))},70)},420)}});
+['pointerup','pointercancel','pointerleave'].forEach(function(n){document.addEventListener(n,stop)});
+document.addEventListener('contextmenu',function(e){e.preventDefault()});
+// языки пользователя из настроек клавиатуры
+api('GET','/api/kbd').then(function(k){var a=[];((k&&k.layouts)||[]).forEach(function(c){var l=MAP[c]||'en';if(a.indexOf(l)<0)a.push(l)});if(a.length)langs=a;if(langs.length==1&&langs[0]!='en')langs.push('en');draw()});
+draw();
+</script></body></html>

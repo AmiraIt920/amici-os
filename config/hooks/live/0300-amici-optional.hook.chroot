@@ -2,6 +2,7 @@
 # Необязательные пакеты: если какого-то нет в Debian 13, сборка НЕ останавливается, пакет просто пропускается.
 export DEBIAN_FRONTEND=noninteractive
 for p in gstreamer1.0-pulseaudio gstreamer1.0-pipewire gstreamer1.0-gl gstreamer1.0-x \
+         vainfo mesa-va-drivers i965-va-driver intel-media-va-driver mesa-vdpau-drivers gstreamer1.0-vaapi \
          printer-driver-all hplip system-config-printer-common; do
   if apt-get install -y --no-install-recommends "$p" >/dev/null 2>&1; then
     echo "optional: $p установлен"

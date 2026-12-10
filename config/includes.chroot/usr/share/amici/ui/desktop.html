@@ -47,6 +47,7 @@ body.light .glass{background:linear-gradient(180deg,rgba(255,255,255,var(--gl,.1
 var $=function(i){return document.getElementById(i)};
 function sig(n){return !n||!n.type?'<span class="off" title="Нет сети">'+GLYPH('wifi',20)+'</span>':(n.type=='wifi'?'<span title="Wi‑Fi: '+esc(n.name)+' ('+n.signal+'%)" style="opacity:'+(.45+n.signal/180).toFixed(2)+'">'+GLYPH('wifi',20)+'</span>':'<span title="Ethernet">'+GLYPH('globe',20)+'</span>')}
 function stat(){api('GET','/api/status').then(function(r){if(!r)return;var h='',k=r.kbd||{},b=r.bt||{},v=r.volume||{},t=r.battery||{};
+ h+='<span id="ko" class="'+(r.osk?'':'off')+'" title="Экранная клавиатура" style="cursor:pointer">'+GLYPH('keyboard',20)+'</span>';
  if(k.layouts&&k.layouts.length>1)h+='<span id="kb" title="Раскладка (клик — переключить)">'+esc((k.current||'').toUpperCase())+'</span>';
  if(b.available)h+='<span class="'+(b.powered?'':'off')+'" title="Bluetooth'+(b.connected&&b.connected.length?': '+esc(b.connected.join(', ')):'')+'">'+GLYPH('bluetooth',19)+(b.connected&&b.connected.length?'<i style="width:6px;height:6px;border-radius:50%;background:#29c47a;display:inline-block"></i>':'')+'</span>';
  h+=sig(r.net);
@@ -91,6 +92,6 @@ api('GET','/api/stickers').then(function(r){ST=(r&&r.items)||[];if(!ST.length)ST
 tick();setInterval(tick,20000);stat();setInterval(stat,2500);
 $('clk').addEventListener('click',function(e){e.stopPropagation();api('POST','/api/launch',{app:'datetime'})});
 $('clk').title='Дата и время';$('clk').style.cursor='pointer';
-$('st').addEventListener('click',function(e){if(e.target.closest('#kb')){api('POST','/api/kbd/next').then(stat);return}snd('click');api('POST','/api/quick',{action:'toggle'})});net();setInterval(net,60000);
+$('st').addEventListener('click',function(e){if(e.target.closest('#kb')){api('POST','/api/kbd/next').then(stat);return}if(e.target.closest('#ko')){snd('click');api('POST','/api/osk',{action:'toggle'}).then(stat);return}snd('click');api('POST','/api/quick',{action:'toggle'})});net();setInterval(net,60000);
 setTimeout(function(){$('hint').style.display='none'},15000);
 </script><script src="/ui/social.js"></script></body></html>

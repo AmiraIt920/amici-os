@@ -1,0 +1,8 @@
+#!/bin/sh
+# Проверка видео: запусти, пока идёт видео, и пришли вывод. Использование: amici-video-check
+echo "== композитор =="; pgrep -a picom || echo "picom не запущен"
+echo "== ядро CPU: режим и частота =="
+for c in /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq; do [ -r "$c" ] && echo "$c: $(cat $c)"; done
+echo "== аппаратное декодирование (VA-API) =="; vainfo 2>&1 | head -12 || echo "vainfo не установлен"
+echo "== что грузит процессор =="; top -b -n1 -o %CPU | head -14
+echo "== драйвер графики =="; grep -E "LoadModule|Module|modesetting|intel|glamor" /var/log/Xorg.0.log 2>/dev/null | head -8

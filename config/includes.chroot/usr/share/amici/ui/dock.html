@@ -17,7 +17,7 @@ A.forEach(function(a){var s=a[3],top=Math.round((PH-s)/2);pos.push({c:x+s/2,s:s,
 document.body.insertAdjacentHTML('beforeend',h);
 var bt=[].slice.call(document.querySelectorAll('.d'));
 // увеличение: чем ближе курсор, тем больше значок, но не выше пилюли
-document.body.onmousemove=function(e){bt.forEach(function(b,i){var p=pos[i],d=Math.abs(e.clientX-p.c),mx=Math.min(1.24,(p.bot-2)/p.s),k=1+(mx-1)*Math.exp(-Math.pow(d/58,2));b.style.transform='scale('+k.toFixed(3)+')'})};
+document.body.onmousemove=function(e){bt.forEach(function(b,i){var p=pos[i],d=Math.abs(e.clientX-p.c),mx=Math.min(1.24,(p.bot-2)/p.s),k=1+(mx-1)*Math.exp(-Math.pow(d/(58*T/44),2));b.style.transform='scale('+k.toFixed(3)+')'})};
 document.body.onmouseleave=function(){bt.forEach(function(b){b.style.transform=''})};
 document.body.onclick=function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;snd('click');b.classList.remove('bn');void b.offsetWidth;b.classList.add('bn');
  if(a=='menu')api('POST','/api/menu',{action:'toggle'});else api('POST','/api/launch',{app:a.split(':')[1]})};

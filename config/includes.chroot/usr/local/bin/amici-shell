@@ -19,22 +19,36 @@ except Exception:
     spoof = None
 BASE = "http://localhost:8765/ui/"
 # Док: только иконки, без панели. Окно обрезается по форме иконок (XShape), поэтому оно по-настоящему прозрачное без композитора.
-T, LG, GAP, PAD, BOT = 44, 52, 12, 14, 8
+def _ui_scale():
+    # масштаб интерфейса из настроек (Экраны → Масштаб): 50…150 %
+    try:
+        v = int(json.load(open(os.path.expanduser("~/.config/amici/profile.json"))).get("ui_scale") or 100)
+    except Exception:
+        v = 100
+    return min(150, max(50, v)) / 100.0
+Z = _ui_scale()
+
+
+def S(v):
+    return int(round(v * Z))
+
+
+T, LG, GAP, PAD, BOT = S(44), S(52), S(12), S(14), S(8)
 ITEMS = [T, T, T, T, T, T]               # файлы, браузер, чаты, музыка, магазин, настройки (порядок как в dock.html)
-DOCK_H = LG + BOT + 6                   # совпадает с местом, которое резервирует Openbox
+DOCK_H = LG + BOT + S(6)                   # совпадает с местом, которое резервирует Openbox
 DOCK_W = PAD * 2 + sum(ITEMS) + GAP * (len(ITEMS) - 1)
-TOP_H = 52                    # верхняя панель (внутри desktop.html)
-PILL_H = DOCK_H - 4           # стеклянная пилюля дока
-DOCK_R, MENU_R = 20, 20       # скругления дока и всплывающих окон
-MW, MH = 680, 560
-QW, QH = 380, 560
+TOP_H = S(52)                    # верхняя панель (внутри desktop.html)
+PILL_H = DOCK_H - S(4)           # стеклянная пилюля дока
+DOCK_R, MENU_R = S(20), S(20)       # скругления дока и всплывающих окон
+MW, MH = S(680), S(560)
+QW, QH = S(380), S(560)
 
 
 GLASS_APPS = os.environ.get("AMICI_GLASS_APPS") == "1"   # picom размывает ещё и окна ленты и чатов
 COMP = os.environ.get("AMICI_GLASS") == "1"   # работает picom: он делает окна полупрозрачными и размывает фон. Иначе стекло из обоев
 
 
-def make(url, hint, x, y, w, h, below=False, above=False, alpha=False):
+def make(url, hint, x, y, w, h, below=False, above=False, alpha=False, zoom=None):
     win = Gtk.Window()
     win.set_decorated(False)
     win.set_type_hint(hint)
@@ -47,6 +61,7 @@ def make(url, hint, x, y, w, h, below=False, above=False, alpha=False):
     if above: win.set_keep_above(True)
     view = WebKit2.WebView()
     view.get_settings().set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+    view.set_zoom_level(Z if zoom is None else zoom)
     view.load_uri(url)
     view.set_size_request(w, h)
     win.add(view)
@@ -73,7 +88,7 @@ class Popup:
         self.name, self.w, self.h, self.anchor, self.r = name, w, h, anchor, radius
         self.api = "http://127.0.0.1:8765/api/" + name
         self.x, self.y = anchor(prim, w, h)
-        q = "?px=%d&py=%d&sw=%d&sh=%d&r=%d&t=26&real=%d" % (self.x - prim.x, self.y - prim.y, prim.width, prim.height, radius, int(COMP))
+        q = "?px=%d&py=%d&sw=%d&sh=%d&r=%d&t=26&real=%d&z=%g" % (self.x - prim.x, self.y - prim.y, prim.width, prim.height, radius, int(COMP), Z)
         self.win = make(BASE + page + q, Gdk.WindowTypeHint.UTILITY, 0, 0, w, h, above=True)
         self.win.hide()
         self.win.connect("focus-out-event", self.close)
@@ -121,14 +136,14 @@ class Popup:
 PRIM = monitors()[0]
 POPUPS = [
     # меню приложений выпадает из верхней панели, под надписью «Amici»
-    Popup("menu", "menu.html", MW, MH, lambda g, w, h: (g.x + 16, g.y + TOP_H), PRIM),
-    Popup("quick", "quick.html", QW, QH, lambda g, w, h: (g.x + g.width - w - 14, g.y + TOP_H), PRIM),
+    Popup("menu", "menu.html", MW, MH, lambda g, w, h: (g.x + S(16), g.y + TOP_H), PRIM),
+    Popup("quick", "quick.html", QW, QH, lambda g, w, h: (g.x + g.width - w - S(14), g.y + TOP_H), PRIM),
 ]
 
 class FeedPanel:
     """Лента слева: панель на столе (как «Друзья» справа). Сама рамка рисуется в desktop.html и выезжает оттуда,
     а внутрь неё ставится окно с лентой: страница открывается с адреса сайта, поэтому клипы YouTube играют прямо в постах."""
-    PX, PY, PW, PADI, HEAD, RES = 10, TOP_H + 6, 430, 12, 34, 100   # совпадает с #lf в desktop.html
+    PX, PY, PW, PADI, HEAD, RES = S(10), TOP_H + S(6), S(430), S(12), S(34), S(100)   # совпадает с #lf в desktop.html
     W = PW - 2 * PADI
 
     def __init__(self):
@@ -186,6 +201,7 @@ class FeedPanel:
             spoof.load(view, "feed.html", embed=True, real=bool(COMP and GLASS_APPS))
         else:
             view.load_uri(BASE + "feed.html?embed=1" + ("&real=1" if COMP and GLASS_APPS else ""))
+        view.set_zoom_level(Z)
         view.set_size_request(self.W, h)
         win.add(view)
         win.connect("map-event", lambda *_a: self.shape())
@@ -257,10 +273,10 @@ class Dock:
         self.geo = prim
         self.x = prim.x + (prim.width - DOCK_W) // 2
         self.y = prim.y + prim.height - DOCK_H
-        q = "?T=%d&L=%d&G=%d&P=%d&H=%d&B=%d&px=%d&py=%d&sw=%d&sh=%d&r=%d&t=14&real=%d" % (
+        q = "?T=%d&L=%d&G=%d&P=%d&H=%d&B=%d&px=%d&py=%d&sw=%d&sh=%d&r=%d&t=14&real=%d&z=1" % (
             T, LG, GAP, PAD, DOCK_H, BOT, self.x - prim.x, self.y - prim.y, prim.width, prim.height, DOCK_R, int(COMP))
         # со стеклом окно равно самой пилюле (picom размывает и скругляет ровно её)
-        self.win = make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, self.x, self.y, DOCK_W, DOCK_H, above=True)
+        self.win = make(BASE + "dock.html" + q, Gdk.WindowTypeHint.DOCK, self.x, self.y, DOCK_W, DOCK_H, above=True, zoom=1.0)
         self.visible = True
         self.out_since = None
         self.win.connect("map-event", lambda *_a: self.shape())

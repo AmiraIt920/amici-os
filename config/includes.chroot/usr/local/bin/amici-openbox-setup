@@ -9,9 +9,22 @@ if not os.path.exists(f):
     raise SystemExit(0)
 x = open(f, encoding="utf8").read()
 import json
-TOP, BOTTOM = 52, 66
 try:
-    if json.load(open(os.path.expanduser("~/.config/amici/profile.json"))).get("dock_hide") == "auto":
+    _pf = json.load(open(os.path.expanduser("~/.config/amici/profile.json")))
+except Exception:
+    _pf = {}
+Z = min(150, max(50, int(_pf.get("ui_scale") or 100))) / 100.0
+def S(v):
+    return int(round(v * Z))
+TOP, BOTTOM = S(52), S(52) + S(8) + S(6)   # те же формулы, что в amici-shell
+# масштаб для обычных программ (GTK, Firefox): DPI через X-ресурсы
+try:
+    import subprocess
+    subprocess.run(["xrdb", "-merge"], input="Xft.dpi: %d\n" % round(96 * Z), text=True, timeout=5)
+except Exception:
+    pass
+try:
+    if _pf.get("dock_hide") == "auto":
         BOTTOM = 0  # автоскрытие: окна занимают весь экран
 except Exception:
     pass

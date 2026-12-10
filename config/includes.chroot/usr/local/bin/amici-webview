@@ -3,7 +3,7 @@
 
 Страница «Мои коллекции» открывается с адреса сайта Amici (так её видит YouTube, как на сайте), а связь с системой идёт
 через мост: страница может обращаться только к разрешённым путям локального сервера."""
-import os, subprocess, sys
+import json, os, subprocess, sys
 from urllib.parse import urlparse
 import gi
 gi.require_version("Gtk", "3.0")
@@ -19,6 +19,13 @@ url = sys.argv[1]
 title = sys.argv[2] if len(sys.argv) > 2 else "Amici"
 w = int(sys.argv[3]) if len(sys.argv) > 3 else 900
 h = int(sys.argv[4]) if len(sys.argv) > 4 else 620
+try:
+    Z = min(150, max(50, int(json.load(open(os.path.expanduser("~/.config/amici/profile.json"))).get("ui_scale") or 100))) / 100.0
+except Exception:
+    Z = 1.0
+_scr = Gdk.Screen.get_default()
+w = min(int(w * Z), int(_scr.get_width() * 0.96)) if _scr else int(w * Z)
+h = min(int(h * Z), int(_scr.get_height() * 0.92)) if _scr else int(h * Z)
 
 
 GLASS_PAGES = ("chat.html", "feed.html")
@@ -44,6 +51,7 @@ if GLASS:
 win.set_default_size(w, h)
 win.connect("destroy", Gtk.main_quit)
 view = WebKit2.WebView()
+view.set_zoom_level(Z)
 st = view.get_settings()
 try:
     st.set_media_playback_requires_user_gesture(False)

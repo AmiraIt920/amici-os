@@ -3,7 +3,7 @@
    Параметры в адресе: px, py: положение окна на экране; sw, sh: размер экрана; r: скругление углов. */
 (function(){
 var Q={};location.search.slice(1).split('&').forEach(function(p){p=p.split('=');Q[p[0]]=decodeURIComponent(p[1]||'')});
-var REAL=Q.real=='1',px=+Q.px||0,py=+Q.py||0,sw=+Q.sw||0,sh=+Q.sh||0,R=+Q.r||0;
+var Z=+Q.z||1,REAL=Q.real=='1',px=(+Q.px||0)/Z,py=(+Q.py||0)/Z,sw=(+Q.sw||0)/Z,sh=(+Q.sh||0)/Z,R=(+Q.r||0)/Z;
 var TN=(+Q.t||16)/100;if(REAL)TN=Math.max(.05,TN-.07);
 var M=(TN/.2).toFixed(3);                       // доля от настройки «Прозрачность стекла» (--ga задаёт theme.js)
 function gl(a){return 'calc('+a+'*var(--gl,.14)/.14)'}   // сила блика из настройки «Глянец» (--gl)

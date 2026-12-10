@@ -1451,7 +1451,7 @@ class H(BaseHTTPRequestHandler):
         CFG.mkdir(parents=True, exist_ok=True)
         if p == "/api/profile":
             old = profile_get()
-            for k in ("keyboard", "clock24", "clock_date", "power", "glass", "glass_blur"):  # служебные поля не затираем окнами, которые о них не знают
+            for k in ("keyboard", "clock24", "clock_date", "power", "glass", "glass_blur", "ui_scale"):  # служебные поля не затираем окнами, которые о них не знают
                 if k not in b and k in old:
                     b[k] = old[k]
             PROFILE.write_text(json.dumps(b, ensure_ascii=False))
@@ -1492,16 +1492,19 @@ class H(BaseHTTPRequestHandler):
                 if c == 200 and d.get("data"):
                     merged = dict(d["data"])
                     # обои, выбранные на этом компьютере, и раскладка остаются только здесь
-                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur"):
+                    for k in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur", "ui_scale"):
                         if local.get(k) is not None:
                             merged[k] = local[k]
                     PROFILE.write_text(json.dumps(merged, ensure_ascii=False))
                     apply_profile()
                     return self.send(200, {"ok": True, "data": merged})
                 return self.send(200, {"ok": False, "detail": "на сервере профиля пока нет"})
-            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur")}
+            payload = {k: v for k, v in local.items() if k not in ("wallpaper_local", "keyboard", "display_mode", "auto_display", "dock_hide", "power", "glass", "glass_blur", "ui_scale")}
             c, d = remote("PUT", "/users/me/os-profile/", {"data": payload})
             return self.send(200, {"ok": c == 200, "detail": d.get("detail", "")})
+        if p == "/api/scale":
+            subprocess.Popen(["/usr/local/bin/amici-scale-apply"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return self.send(200, {"ok": True})
         if p == "/api/glass":
             # настройки стекла уже записаны в профиль окном настроек: применяем (picom и при необходимости оболочка)
             subprocess.Popen(["/usr/local/bin/amici-glass-apply"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

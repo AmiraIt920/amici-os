@@ -1,0 +1,11 @@
+#!/bin/sh
+# Применяет масштаб интерфейса из профиля: поля Openbox и DPI, затем перезапуск оболочки.
+/usr/local/bin/amici-openbox-setup 2>/dev/null
+openbox --reconfigure 2>/dev/null
+pkill -f 'amici-webview .*(chat|feed)\.html' 2>/dev/null
+pkill -f /usr/local/bin/amici-shell 2>/dev/null; sleep 0.8
+if pgrep -x picom >/dev/null 2>&1; then
+  export AMICI_GLASS=1
+  export AMICI_GLASS_APPS="$(cat /tmp/amici-glass-apps 2>/dev/null || echo 0)"
+fi
+python3 /usr/local/bin/amici-shell >/tmp/amici-shell.log 2>&1 &

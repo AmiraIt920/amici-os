@@ -62,11 +62,15 @@ sound:function(){stopT();$('c').innerHTML='<h2>Звук</h2><div class="rg"><spa
  $('ah').onclick=function(){upd(function(p){p.auto_hdmi=p.auto_hdmi===false;return p}).then(ld)};
  $('sk').onclick=function(e){var k=e.target.closest('[data-sink]');if(k)api('POST','/api/sink',{name:k.dataset.sink}).then(ld)}},
 displays:function(){var MODES=[['mirror','Дублировать','на втором экране то же самое'],['extend-right','Расширить вправо','второй экран продолжает рабочий стол справа'],['extend-left','Расширить влево','второй экран слева'],['external','Только внешний','встроенный экран выключается'],['internal','Только встроенный','внешний выключается']];
- function ld(){api('GET','/api/displays').then(function(d){var h='<h2>Экраны</h2>';
+ function ld(){Promise.all([api('GET','/api/displays'),api('GET','/api/profile')]).then(function(r){var d=r[0],pf=r[1]||{},sc=pf.ui_scale||100;var h='<h2>Экраны</h2>'
+  +'<div class="sec" style="margin-top:0">Масштаб интерфейса</div>'+[50,75,100,125,150].map(function(v){return chip(v+'%','data-sc="'+v+'"',sc==v)}).join('')
+  +'<div class="hint" id="scm">Как в Windows: меняет размер всего интерфейса: панелей, дока, меню и окон. Применяется сразу, стол на секунду моргнёт. Уже открытые окна приложений изменятся после повторного открытия.</div>';
   if(!d.external)h+='<div class="it2">Второй экран не подключён. Подключи телевизор или монитор по HDMI.</div>';
-  else h+='<div class="sec" style="margin-top:0">Режим</div>'+MODES.map(function(m){return '<div class="it2" style="cursor:pointer" data-dm="'+m[0]+'"><div class="m"><b style="font-weight:500">'+m[1]+'</b><small>'+m[2]+'</small></div>'+(d.mode==m[0]?'<span class="ok">выбрано</span>':'')+'</div>'}).join('')+chip('Применять режим автоматически при подключении','id="au"',d.auto);
+  else h+='<div class="sec">Режим</div>'+MODES.map(function(m){return '<div class="it2" style="cursor:pointer" data-dm="'+m[0]+'"><div class="m"><b style="font-weight:500">'+m[1]+'</b><small>'+m[2]+'</small></div>'+(d.mode==m[0]?'<span class="ok">выбрано</span>':'')+'</div>'}).join('')+chip('Применять режим автоматически при подключении','id="au"',d.auto);
   h+='<div class="sec">Разрешение</div>'+d.outputs.map(function(o){return '<div class="it2"><div class="m"><b style="font-weight:500">'+esc(o.name)+(o.internal?' (встроенный)':'')+'</b><small>сейчас: '+esc(o.current||'—')+'</small></div><select class="t" style="width:150px" data-res="'+esc(o.name)+'">'+o.modes.map(function(m){return '<option'+(m==o.current?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div>'}).join('')+'<div id="dmsg" class="hint"></div>';
-  $('c').innerHTML=h;if($('au'))$('au').onclick=function(){api('POST','/api/displays/auto',{on:!d.auto}).then(ld)}})}
+  $('c').innerHTML=h;if($('au'))$('au').onclick=function(){api('POST','/api/displays/auto',{on:!d.auto}).then(ld)};
+  document.querySelectorAll('[data-sc]').forEach(function(b){b.onclick=function(){var v=+b.dataset.sc;if(v==sc)return;$('scm').textContent='Применяю масштаб '+v+'%…';
+   upd(function(p){p.ui_scale=v;return p}).then(function(){return api('POST','/api/scale',{})}).then(function(){setTimeout(ld,3000)})}})})}
  stopT();ld();window.dmCh=function(m){api('POST','/api/displays/mode',{mode:m}).then(function(r){setTimeout(ld,1500);if(!r.ok&&$('dmsg'))$('dmsg').textContent=r.detail||''})}},
 net:function(){stopT();frame('/ui/network.html?embed=1')},drivers:function(){stopT();frame('/ui/drivers.html?embed=1')},
 bluetooth:function(){var jobT=0;

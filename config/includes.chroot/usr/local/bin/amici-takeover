@@ -1,6 +1,11 @@
 #!/bin/sh
 # Если вместо сессии Amici запустился Xfce, убираем его рабочий стол и панель и запускаем Amici.
 [ -n "$AMICI_NO_TAKEOVER" ] && exit 0
-xfdesktop --quit 2>/dev/null
-xfce4-panel --quit 2>/dev/null
-/usr/local/bin/amici-start || { xfdesktop & xfce4-panel & }
+kill_xfce() {
+  xfdesktop --quit 2>/dev/null; xfce4-panel --quit 2>/dev/null
+  pkill -x xfdesktop 2>/dev/null; pkill -x xfce4-panel 2>/dev/null
+}
+kill_xfce
+/usr/local/bin/amici-start || { xfdesktop & xfce4-panel & exit 0; }
+# Xfce может запустить панель и стол позже (автозапуск идёт параллельно), поэтому 40 секунд следим и убираем их
+( i=0; while [ $i -lt 20 ]; do sleep 2; kill_xfce; i=$((i+1)); done ) >/dev/null 2>&1 &

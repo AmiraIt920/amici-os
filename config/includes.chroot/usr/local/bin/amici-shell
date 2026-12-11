@@ -52,6 +52,7 @@ PILL_H = DOCK_H - S(4)           # стеклянная пилюля дока
 DOCK_R, MENU_R = S(20), S(20)       # скругления дока и всплывающих окон
 MW, MH = S(680), S(560)
 QW, QH = S(380), S(560)
+EW, EH = S(360), S(340)
 
 
 GLASS_APPS = os.environ.get("AMICI_GLASS_APPS") == "1"   # picom размывает ещё и окна ленты и чатов
@@ -148,6 +149,7 @@ POPUPS = [
     # меню приложений выпадает из верхней панели, под надписью «Amici»
     Popup("menu", "menu.html", MW, MH, lambda g, w, h: (g.x + S(16), g.y + TOP_H), PRIM),
     Popup("quick", "quick.html", QW, QH, lambda g, w, h: (g.x + g.width - w - S(14), g.y + TOP_H), PRIM),
+    Popup("eject", "eject.html", EW, EH, lambda g, w, h: (g.x + g.width - w - S(14), g.y + TOP_H), PRIM),
 ]
 
 class FeedPanel:

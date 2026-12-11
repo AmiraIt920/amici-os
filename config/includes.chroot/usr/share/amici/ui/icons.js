@@ -40,6 +40,8 @@ battery:'<rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v
 send:'<path d="M4 12 20 4l-5 16-3-7z"/>',
 globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
 bluetooth:'<path d="M7 7l10 10-5 4V3l5 4L7 17"/>',
+usb:'<rect x="7" y="10" width="10" height="11" rx="2.5"/><path d="M9.5 10V3.5h5V10M10.8 6.5h.01M13.2 6.5h.01"/>',
+eject:'<path d="M12 5l7.5 9h-15z"/><path d="M5 19h14"/>',
 keyboard:'<rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14h10"/>',
 printer:'<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
 display:'<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16v4"/>',

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Сессии Xfce в списке быть не должно: установщик (Calamares) и lightdm иначе могут запомнить её и запускать вместо Amici.
+# diversion переживает обновления пакета xfce4-session.
+set -e
+mkdir -p /usr/share/amici/disabled
+for f in xfce.desktop xfce-wayland.desktop; do
+  if [ -e "/usr/share/xsessions/$f" ]; then
+    dpkg-divert --local --rename --divert "/usr/share/amici/disabled/$f" --add "/usr/share/xsessions/$f" || true
+  fi
+done
+# на всякий случай жёстко задаём сессию и на случай, если установщик перепишет lightdm.conf
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/90-amici.conf <<'CONF'
+[Seat:*]
+user-session=amici
+autologin-session=amici
+CONF

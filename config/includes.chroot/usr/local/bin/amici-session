@@ -1,15 +1,20 @@
 #!/bin/sh
-# Сессия Amici: Openbox + рабочий стол Amici. Если оболочка не запустилась, открывается Xfce.
-export XDG_CURRENT_DESKTOP=Amici XDG_SESSION_DESKTOP=amici
+# Сессия Amici: Openbox + рабочий стол Amici.
+# Если оболочка не запустилась, пробуем ещё раз; если и тогда нет, остаётся лёгкий Openbox с терминалом.
+# Полный Xfce (панель, рабочий стол) не запускаем: это второй интерфейс и лишняя нагрузка.
+export XDG_CURRENT_DESKTOP=Amici XDG_SESSION_DESKTOP=amici AMICI_NO_TAKEOVER=1
 /usr/local/bin/amici-openbox-setup 2>/dev/null
 /usr/local/bin/amici-kbd apply >/dev/null 2>&1
 openbox >/tmp/amici-openbox.log 2>&1 &
 WM=$!
 sleep 1
-if /usr/local/bin/amici-start; then
-  kill "$WM" 2>/dev/null
-else
-  kill "$WM" 2>/dev/null
-  export AMICI_NO_TAKEOVER=1
-  exec startxfce4
+if ! /usr/local/bin/amici-start; then
+  pkill -f /usr/local/bin/amici-shell 2>/dev/null
+  sleep 2
+  if ! /usr/local/bin/amici-start; then
+    xfce4-terminal >/dev/null 2>&1 &
+    wait "$WM"
+    exit 0
+  fi
 fi
+kill "$WM" 2>/dev/null

@@ -25,6 +25,7 @@ WALLS = {"cloud", "sky", "peach", "lilac", "mint", "dusk", "pearl", "night"}
 CUSTOM_WP = CFG / "wallpaper.img"
 QUICK = {"open": False, "t": 0.0}
 MENU = {"open": False, "t": 0.0}
+EJECT = {"open": False, "t": 0.0}
 FEEDP = {"open": False}
 JOBS = {}
 STORE_JSON = Path("/usr/share/amici/store.json")
@@ -359,8 +360,9 @@ def popup(state, action):
         state["open"], state["t"] = False, now
     elif action == "open" or (action == "toggle" and now - state["t"] > 0.5):
         state["open"] = True
-        other = QUICK if state is MENU else MENU
-        other["open"] = False
+        for other in (MENU, QUICK, EJECT):
+            if other is not state:
+                other["open"] = False
     return {"open": state["open"]}
 
 
@@ -1129,6 +1131,163 @@ def app_icon_path(name):
     return found
 
 
+# ───────────────────────── съёмные устройства: флешки, внешние диски ─────────────────────────
+# Показываем только съёмные диски (USB, SD, внешние жёсткие). Системный диск и носитель, с которого загружен live-образ,
+# в список не попадают, поэтому извлечь их по ошибке нельзя.
+PROTECTED_MP = ("/", "/boot", "/boot/efi", "/usr", "/var", "/home", "/etc", "[SWAP]", "/run/live", "/lib/live", "/cdrom", "/run/initramfs")
+EJECTS = {}      # имя диска -> {"state": "running"|"done"|"error", "msg": "..."}
+DRIVE_SEEN = set()
+
+
+def _truthy(v):
+    return v in (True, 1, "1", "true")
+
+
+def _mounts(node):
+    m = node.get("mountpoints")
+    if m is None:
+        m = [node.get("mountpoint")]
+    return [x for x in (m or []) if x]
+
+
+def _protected(node):
+    for mp in _mounts(node):
+        if mp == "[SWAP]" or any(mp == q or mp.startswith(q + "/") for q in PROTECTED_MP if q != "/") or mp == "/":
+            return True
+    return any(_protected(c) for c in node.get("children") or [])
+
+
+def removable_devices():
+    code, out = sh(["lsblk", "-J", "-b", "-o", "NAME,PATH,TYPE,RM,HOTPLUG,TRAN,MOUNTPOINTS,LABEL,SIZE,FSTYPE,MODEL,VENDOR,RO"], 10)
+    if code != 0:
+        return []
+    try:
+        tree = json.loads(out).get("blockdevices", [])
+    except ValueError:
+        return []
+    res = []
+    for d in tree:
+        if d.get("type") != "disk" or str(d.get("name", "")).startswith(("loop", "zram", "ram", "nbd", "dm-")):
+            continue
+        if not (_truthy(d.get("rm")) or _truthy(d.get("hotplug")) or d.get("tran") in ("usb", "mmc")):
+            continue
+        if _protected(d):
+            continue
+        parts = []
+        for c in d.get("children") or []:
+            if c.get("type") not in ("part", "crypt", "lvm"):
+                continue
+            parts.append({"dev": c.get("path") or "/dev/" + c["name"], "label": c.get("label") or "", "fstype": c.get("fstype") or "",
+                          "size": int(c.get("size") or 0), "mount": (_mounts(c) or [""])[0], "ro": _truthy(c.get("ro"))})
+        whole_mount = (_mounts(d) or [""])[0]
+        if not parts and (d.get("fstype") or whole_mount):   # диск без таблицы разделов, файловая система прямо на нём
+            parts.append({"dev": d.get("path") or "/dev/" + d["name"], "label": d.get("label") or "", "fstype": d.get("fstype") or "",
+                          "size": int(d.get("size") or 0), "mount": whole_mount, "ro": _truthy(d.get("ro"))})
+        model = " ".join(x for x in ((d.get("vendor") or "").strip(), (d.get("model") or "").strip()) if x)
+        label = next((x["label"] for x in parts if x["label"]), "")
+        name = label or model or ("Диск " + d["name"])
+        res.append({"id": d["name"], "dev": d.get("path") or "/dev/" + d["name"], "name": name, "model": model,
+                    "size": int(d.get("size") or 0), "tran": d.get("tran") or "", "parts": parts,
+                    "mounted": any(x["mount"] for x in parts), "eject": EJECTS.get(d["name"])})
+    return res
+
+
+def _ej(dev_id, state, msg, name=None):
+    prev = EJECTS.get(dev_id, {})
+    EJECTS[dev_id] = {"state": state, "msg": msg, "name": name or prev.get("name", dev_id), "t": time.time()}
+
+
+def drives_brief():
+    """Для верхней панели: список имён. Новое устройство сопровождаем звуком."""
+    try:
+        ds = removable_devices()
+    except Exception:
+        return []
+    ids = {x["id"] for x in ds}
+    if ids - DRIVE_SEEN:
+        play_sound("notify")
+    DRIVE_SEEN.clear()
+    DRIVE_SEEN.update(ids)
+    now = time.time()
+    for k in [k for k in EJECTS if k not in ids and EJECTS[k]["state"] != "running" and now - EJECTS[k].get("t", 0) > 25]:
+        EJECTS.pop(k, None)    # устройство вынули, подтверждение «можно вынимать» показываем ещё 25 секунд
+    return [{"id": x["id"], "name": x["name"], "mounted": x["mounted"]} for x in ds]
+
+
+def _find_drive(dev_id):
+    return next((x for x in removable_devices() if x["id"] == dev_id), None)
+
+
+def drive_open(dev_id):
+    d = _find_drive(dev_id)
+    if not d:
+        return {"ok": False, "detail": "Устройство не найдено"}
+    path = ""
+    msgs = []
+    for pt in d["parts"]:
+        if pt["mount"]:
+            path = path or pt["mount"]
+            continue
+        if not pt["fstype"] or pt["fstype"] in ("swap", "crypto_LUKS", "LVM2_member"):
+            continue
+        code, out = sh(["udisksctl", "mount", "-b", pt["dev"], "--no-user-interaction"], 40)
+        m = re.search(r" at (/.+?)\.?\s*$", out.strip())
+        if code == 0 and m:
+            path = path or m.group(1)
+        else:
+            msgs.append(out.strip().splitlines()[-1] if out.strip() else "не удалось подключить")
+    if not path:
+        return {"ok": False, "detail": msgs[0] if msgs else "На устройстве нет файловой системы, которую можно открыть"}
+    try:
+        subprocess.Popen(["thunar", path], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        return {"ok": False, "detail": str(e)}
+    return {"ok": True}
+
+
+def eject_job(dev_id):
+    try:
+        d = _find_drive(dev_id)
+        if not d:
+            _ej(dev_id, "done", "Можно вынимать")
+            return
+        for pt in d["parts"]:
+            if not pt["mount"]:
+                continue
+            code, out = sh(["udisksctl", "unmount", "-b", pt["dev"], "--no-user-interaction"], 300)
+            if code != 0:
+                busy = "busy" in out.lower()
+                _ej(dev_id, "error", "Устройство занято: закройте файлы и окна, которые его используют" if busy
+                    else (out.strip().splitlines()[-1] if out.strip() else "Не удалось отключить"))
+                return
+        sh(["sync"], 120)
+        sh(["udisksctl", "power-off", "-b", d["dev"], "--no-user-interaction"], 60)
+        _ej(dev_id, "done", "Можно вынимать")
+        play_sound("notify")
+    except Exception as e:
+        _ej(dev_id, "error", str(e))
+
+
+def drive_eject(dev_id):
+    d = _find_drive(dev_id)
+    if not d:
+        return {"ok": False, "detail": "Устройство не найдено"}
+    if EJECTS.get(dev_id, {}).get("state") == "running":
+        return {"ok": True}
+    _ej(dev_id, "running", "Отключаю…", d["name"])
+    threading.Thread(target=eject_job, args=(dev_id,), daemon=True).start()
+    return {"ok": True}
+
+
+def drives_all():
+    ds = removable_devices()
+    ids = {x["id"] for x in ds}
+    for k, v in EJECTS.items():   # только что извлечённые: устройства в системе уже нет, но подтверждение ещё нужно
+        if k not in ids and v["state"] in ("done", "error"):
+            ds.append({"id": k, "name": v.get("name", k), "model": "", "size": 0, "tran": "", "parts": [], "mounted": False, "gone": True, "eject": v})
+    return ds
+
+
 # ───────────────────────── статус для верхней панели ─────────────────────────
 STATUS = {}
 MEDIA = {"seq": 0, "action": "", "who": "", "poll": 0.0}
@@ -1142,6 +1301,7 @@ def status_loop():
             if n % 5 == 0 or "net" not in STATUS:   # сеть и Bluetooth: раз в 20 секунд (каждый опрос запускает программы и мешает видео)
                 st["net"] = get_net()
                 st["bt"] = bt_brief()
+            st["drives"] = drives_brief()
             STATUS.update(st)
         except Exception:
             pass
@@ -1545,6 +1705,10 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"open": MENU["open"]})
         if p == "/api/quick":
             return self.send(200, {"open": QUICK["open"]})
+        if p == "/api/eject":
+            return self.send(200, {"open": EJECT["open"]})
+        if p == "/api/drives":
+            return self.send(200, {"drives": drives_all()})
         if p == "/api/state":
             c = cmdline()
             return self.send(200, {"live": "boot=live" in c, "install": "amici.install" in c, "site": api_base().rsplit("/api/", 1)[0],
@@ -1746,6 +1910,12 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, popup(MENU, b.get("action")))
         if p == "/api/quick":
             return self.send(200, popup(QUICK, b.get("action")))
+        if p == "/api/eject":
+            return self.send(200, popup(EJECT, b.get("action")))
+        if p == "/api/drives/open":
+            return self.send(200, drive_open(str(b.get("id") or "")))
+        if p == "/api/drives/eject":
+            return self.send(200, drive_eject(str(b.get("id") or "")))
         if p == "/api/web":
             path = b.get("path", "/")
             if path not in WEB_PATHS:

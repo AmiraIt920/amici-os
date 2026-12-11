@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Съёмные устройства</title><script src="/ui/icons.js"></script><link rel="stylesheet" href="/ui/popup.css"><script src="/ui/glass.js"></script><script src="/ui/theme.js"></script>
+<style>
+h2{margin:0;font-size:17px;font-weight:500}
+#list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.d{background:rgba(60,90,200,.07);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+body.dark .d{background:rgba(255,255,255,.08)}
+.h{display:flex;align-items:center;gap:12px}
+.h .n{flex:1;min-width:0}.h .n b{display:block;font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.h .n small{display:block;font-size:12px}
+.a{display:flex;gap:8px}.a .b{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.b:disabled{opacity:.5;cursor:default}
+.st{font-size:13px}.st.ok{color:#1f9d5c}.st.er{color:#d33}body.dark .st.ok{color:#5fe08c}body.dark .st.er{color:#ff8a8a}
+.e{opacity:.7;text-align:center;padding:30px 10px;font-size:14px}
+</style></head><body class="light">
+<h2>Съёмные устройства</h2>
+<div id="list"></div>
+<script>
+function $(i){return document.getElementById(i)}
+function sz(b){if(!b)return '';var g=b/1e9;return g>=1000?(g/1000).toFixed(1).replace('.0','')+' ТБ':g>=10?Math.round(g)+' ГБ':g>=1?g.toFixed(1)+' ГБ':Math.round(b/1e6)+' МБ'}
+var ERRS={};
+function card(d){var e=d.eject||{},run=e.state=='running',st='';
+ if(e.state=='running')st='<div class="st">'+esc(e.msg||'Отключаю…')+'</div>';
+ else if(e.state=='done')st='<div class="st ok">✓ '+esc(e.msg||'Можно вынимать')+'</div>';
+ else if(e.state=='error')st='<div class="st er">'+esc(e.msg||'Не удалось отключить')+'</div>';
+ if(ERRS[d.id]&&!st)st='<div class="st er">'+esc(ERRS[d.id])+'</div>';
+ var info=[sz(d.size),d.tran=='usb'?'USB':d.tran=='mmc'?'SD':'',d.mounted?'открыто':(d.gone?'':'не подключено')].filter(Boolean).join(' · ');
+ var acts=d.gone?'':'<div class="a"><button class="b" data-open="'+esc(d.id)+'"'+(run?' disabled':'')+'>'+GLYPH('files',16)+' Открыть</button><button class="b" data-eject="'+esc(d.id)+'"'+(run?' disabled':'')+'>'+GLYPH('eject',16)+' Извлечь</button></div>';
+ return '<div class="d"><div class="h"><span>'+GLYPH(d.gone?'eject':'usb',26)+'</span><div class="n"><b>'+esc(d.name)+'</b><small>'+esc(info)+'</small></div></div>'+st+acts+'</div>'}
+function load(){api('GET','/api/drives').then(function(r){var a=(r&&r.drives)||[];
+ $('list').innerHTML=a.length?a.map(card).join(''):'<div class="e">Съёмных устройств нет.<br>Подключите флешку или внешний диск.</div>';
+ if(!a.length)api('POST','/api/eject',{action:'close'})})}
+$('list').addEventListener('click',function(e){var o=e.target.closest('[data-open]'),x=e.target.closest('[data-eject]');
+ if(o){o.disabled=true;delete ERRS[o.dataset.open];api('POST','/api/drives/open',{id:o.dataset.open}).then(function(r){if(r&&r.ok){api('POST','/api/eject',{action:'close'})}else{ERRS[o.dataset.open]=(r&&r.detail)||'Не удалось открыть';load()}})}
+ if(x){x.disabled=true;delete ERRS[x.dataset.eject];snd('click');api('POST','/api/drives/eject',{id:x.dataset.eject}).then(load)}});
+document.addEventListener('keydown',function(e){if(e.key=='Escape')api('POST','/api/eject',{action:'close'})});
+window.addEventListener('focus',load);load();setInterval(load,1500);
+</script></body></html>

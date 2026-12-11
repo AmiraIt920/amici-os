@@ -129,3 +129,9 @@ xdotool
 # --- v0.8.6: значки открытых программ в доке ---
 gir1.2-wnck-3.0
 libgtk-3-bin
+udisks2
+gvfs
+gvfs-daemons
+ntfs-3g
+exfatprogs
+dosfstools

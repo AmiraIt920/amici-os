@@ -135,3 +135,4 @@ gvfs-daemons
 ntfs-3g
 exfatprogs
 dosfstools
+libglib2.0-bin

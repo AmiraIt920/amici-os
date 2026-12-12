@@ -1,0 +1,276 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Игры Amici</title>
+<link rel="stylesheet" href="/ui/common.css"><script src="/ui/theme.js"></script><script src="/ui/icons.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{height:100%;overflow:hidden}body{display:block;min-height:0}
+#app{height:100vh;display:flex;flex-direction:column;padding:14px 18px;gap:12px}
+.hd{display:flex;align-items:center;gap:12px;flex:none}.hd h1{margin:0;font-size:22px;font-weight:600;flex:1}.hd .me{font-size:13px;opacity:.7}
+.bk{border:0;background:rgba(120,130,200,.2);border-radius:14px;padding:8px 14px;cursor:pointer;font-size:14px}.bk:hover{background:rgba(120,130,200,.34)}
+.body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.pn2{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:20px;padding:16px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+body.light .pn2{background:rgba(255,255,255,.55);border-color:rgba(40,30,100,.16)}
+.pn2 h2,.pn2 h3{margin:0 0 10px;font-size:16px;font-weight:600}
+.btn{cursor:pointer}.btn.pri{box-shadow:0 6px 16px rgba(91,63,214,.3)}.btn:disabled{opacity:.45;cursor:default}.btn.sm{padding:7px 14px;font-size:13px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.gc{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.gc .em{font-size:44px;line-height:1}.gc b{font-size:18px}.gc p{margin:0;font-size:13px;opacity:.78;flex:1}
+.join{display:flex;gap:10px;align-items:center}.join input{flex:1;max-width:260px;margin:0;text-transform:uppercase;letter-spacing:3px;font-weight:600}
+.mine{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.12);margin-bottom:8px}.mine span{flex:1}.mine small{opacity:.7}
+.lb{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lb .wide{grid-column:1/-1}
+.code{font-size:40px;letter-spacing:8px;font-weight:700;display:block;margin:6px 0;user-select:text;-webkit-user-select:text}
+.pr{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.1);margin-bottom:6px}.pr i{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:600}
+.opt{margin-bottom:12px}.opt>small{display:block;opacity:.75;margin-bottom:6px;font-size:13px}.chip{cursor:pointer}
+.emp{opacity:.7;text-align:center;padding:30px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(20,20,40,.92);color:#fff;padding:11px 20px;border-radius:16px;font-size:14px;z-index:50;display:none;max-width:70%;text-align:center}
+.ov{position:fixed;inset:0;background:rgba(10,12,30,.62);display:flex;align-items:center;justify-content:center;z-index:30}.ov .box{background:#fff;color:#1d1b2e;border-radius:26px;padding:26px 30px;text-align:center;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+body.dark .ov .box{background:#20244a;color:#fff}.ov h2{margin:0 0 10px;font-size:24px}.ov .cr{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+/* УНО */
+.uno{display:flex;flex-direction:column;gap:12px;height:100%}.ops{display:flex;gap:10px;flex-wrap:wrap}
+.op{padding:9px 14px;border-radius:16px;background:rgba(255,255,255,.14);border:2px solid transparent;font-size:14px;min-width:120px}.op.cur{border-color:#fbbf24;background:rgba(251,191,36,.2)}.op.out{opacity:.4}.op b{display:block}.op small{opacity:.75}
+.mid{display:flex;align-items:center;justify-content:center;gap:26px;flex:1;min-height:150px}
+.uc{width:78px;height:117px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:30px;box-shadow:0 5px 12px rgba(0,0,0,.35);border:3px solid #fff;position:relative;user-select:none;flex:none}
+.uc.red{background:#e53935}.uc.green{background:#43a047}.uc.blue{background:#1e88e5}.uc.yellow{background:#fbc02d;color:#2a2a2a}.uc.wild{background:conic-gradient(#e53935 0 25%,#1e88e5 0 50%,#43a047 0 75%,#fbc02d 0)}.uc.wild b{text-shadow:0 1px 4px #000}
+.uc.back{background:linear-gradient(135deg,#222831,#11151b);font-size:15px;letter-spacing:1px;color:#ff6b6b}
+.uc.big{width:104px;height:156px;font-size:40px}.uc.ok{box-shadow:0 0 0 3px #64ffda,0 8px 18px rgba(100,255,218,.45);transform:translateY(-12px);cursor:pointer}.uc.ok:hover{transform:translateY(-20px)}
+.uc.sm{width:34px;height:50px;font-size:13px;border-width:2px;border-radius:7px}
+.hand{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:20px 6px 4px;min-height:140px}
+.cdot{width:30px;height:30px;border-radius:50%;margin:8px auto 0;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.cdot.red{background:#e53935}.cdot.green{background:#43a047}.cdot.blue{background:#1e88e5}.cdot.yellow{background:#fbc02d}
+.pile{cursor:pointer;text-align:center}.pile:hover .uc{transform:translateY(-4px)}.pile small{display:block;margin-top:6px;opacity:.8}
+.nfo{max-width:240px;font-size:14px;line-height:1.5}.nfo b{display:block;font-size:16px;margin-bottom:6px}
+.pickc{display:flex;gap:12px;justify-content:center;margin-top:14px}.pickc i{width:62px;height:62px;border-radius:16px;cursor:pointer;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.pickc i.red{background:#e53935}.pickc i.green{background:#43a047}.pickc i.blue{background:#1e88e5}.pickc i.yellow{background:#fbc02d}
+.unob{font-size:20px;font-weight:700;padding:12px 30px;border-radius:30px;border:0;background:#e53935;color:#fff;cursor:pointer;box-shadow:0 6px 18px rgba(229,57,53,.5)}
+/* Лото */
+.lt{display:grid;grid-template-columns:300px 1fr;gap:14px;height:100%;min-height:0}.lt>div{min-height:0;overflow:auto}
+.barrel{width:130px;height:130px;border-radius:50%;margin:6px auto;background:radial-gradient(circle at 35% 30%,#ffe29a,#ffb74d 55%,#c77700);display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:700;color:#4a2c00;box-shadow:0 10px 26px rgba(255,160,0,.45)}
+.barrel.pop{animation:pop .5s}@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.nums{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:10px}.nums i{font-style:normal;font-size:11px;text-align:center;padding:4px 0;border-radius:6px;background:rgba(255,255,255,.1);opacity:.5}.nums i.on{background:#ffb74d;color:#4a2c00;opacity:1;font-weight:600}.nums i.last{background:#ff6e6e;color:#fff;opacity:1}
+.lcard{margin-bottom:14px;padding:10px;border-radius:16px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3)}
+.lg{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}.lg i{font-style:normal;height:46px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:20px;font-weight:600;background:rgba(255,255,255,.1)}
+.lg i.n{background:rgba(255,255,255,.55);color:#1d1b2e}body.dark .lg i.n{background:rgba(255,255,255,.2);color:#fff}.lg i.c{cursor:pointer;background:#ffb74d;color:#4a2c00;animation:pl 1s infinite}.lg i.m{background:#43a047;color:#fff;animation:none}
+@keyframes pl{50%{box-shadow:0 0 0 3px rgba(255,183,77,.5)}}
+.claim{width:100%;margin-top:6px;font-size:17px;padding:13px;border-radius:22px;border:0;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-weight:700;cursor:pointer}
+/* Морской бой */
+.sb{display:flex;gap:24px;justify-content:center;align-items:flex-start;flex-wrap:wrap}.sbw{text-align:center}.sbw h3{margin:0 0 8px;font-size:15px}
+.sg{display:grid;grid-template-columns:repeat(10,34px);grid-template-rows:repeat(10,34px);gap:2px;background:rgba(30,60,120,.35);padding:4px;border-radius:12px}
+.sg i{background:rgba(120,190,255,.28);border-radius:4px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;position:relative}
+.sg i.s{background:#8da2c9}.sg i.hit{background:#ef4444;color:#fff}.sg i.kill{background:#7f1d1d;color:#fff}.sg i.miss::after{content:'';width:8px;height:8px;border-radius:50%;background:#e6eefc}
+.sg.t i:not(.hit):not(.kill):not(.miss){cursor:crosshair}.sg.t i:not(.hit):not(.kill):not(.miss):hover{background:rgba(255,255,255,.55)}
+.sg i.pv{background:#6ee7a0}.sg i.pb{background:#f87171}.sg.p i{cursor:pointer}
+.sbc{display:flex;gap:10px;justify-content:center;margin:12px 0;flex-wrap:wrap;align-items:center}.stat{font-size:16px;font-weight:600;text-align:center;margin-bottom:10px}
+/* Монополия */
+.mo{display:flex;gap:14px;height:100%;min-height:0}.mo .side{width:330px;flex:none;display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:0}
+.board{--bs:min(calc(100vh - 100px),calc(100vw - 420px));width:var(--bs);height:var(--bs);flex:none;display:grid;grid-template:repeat(11,1fr)/repeat(11,1fr);gap:1px;background:rgba(30,40,80,.5);border-radius:14px;padding:2px;font-size:calc(var(--bs)/78);margin:0 auto}
+.mc{position:relative;background:#e8efe3;color:#1f2a1f;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;overflow:hidden;padding:0 1px 2px;line-height:1.1;border:2px solid transparent}
+.mc .cs{height:22%;width:100%;flex:none}.mc .nm{flex:1;display:flex;align-items:center;justify-content:center;font-weight:600;padding:1px;word-break:break-word}.mc .pc{font-size:.9em;opacity:.75}.mc .ic{font-size:2.2em;line-height:1}
+.mc.mort{opacity:.45}.mc.cur{box-shadow:inset 0 0 0 3px #fbbf24}
+.tk{position:absolute;bottom:1px;display:flex}.tk i{width:1.7em;height:1.7em;border-radius:50%;border:2px solid #fff;margin-right:-.5em;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.hs{position:absolute;top:1px;right:2px;font-size:.95em}
+.ctr{grid-area:2/2/11/11;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;text-align:center;background:linear-gradient(135deg,#dff3e4,#c8e6d0);border-radius:10px;color:#1f2a1f;font-size:calc(var(--bs)/42)}
+.ctr h3{margin:0;font-size:1.4em}.dice{font-size:4.6em;line-height:1;letter-spacing:.1em}.ctr .btn{font-size:1em;color:#fff;background:#4f46e5;border:0;padding:.7em 1.5em}.ctr .btn.al{background:#e5e7eb;color:#1f2a1f}
+.log{font-size:.8em;max-height:7.5em;overflow:auto;opacity:.85;width:80%}.log div{margin:2px 0}
+.pl2{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.14);border:2px solid transparent}.pl2.cur{border-color:#fbbf24}.pl2.out{opacity:.4}.pl2 i{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid #fff}.pl2 span{flex:1}.pl2 small{display:block;opacity:.75}
+.au{padding:10px;border-radius:14px;background:rgba(251,191,36,.2);margin-bottom:8px}.au .cr{display:flex;gap:6px;margin-top:6px}
+.loc{display:inline-flex;align-items:center;gap:6px}
+</style></head><body>
+<div id="app"></div><div id="toast"></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var S={view:'hub',id:0,type:'',timer:0,tick:0,me:'',uid:0,logged:null,info:null,optKey:'',
+ opt:{uno:{mode:'quick',target:300},loto:{mode:'classic',speed:'normal',cards:3},monopoly:{mode:'classic',bots:2,loc:'ukraine'}}};
+var GAMES={monopoly:{n:'Монополия',e:'🎩',d:'Покупай улицы, стройте дома и разоряй соперников. До 4 игроков, можно играть с ботами.'},
+ loto:{n:'Лото',e:'🎱',d:'Бочонки вызывает сервер, ты отмечаешь числа и первым закрываешь карточку. До 10 игроков.'},
+ uno:{n:'УНО',e:'🃏',d:'Сбрасывай карты по цвету и значению. До 4 игроков, соло играют боты.'},
+ seabattle:{n:'Морской бой',e:'🚢',d:'Сетевая партия вдвоём: 10 кораблей, поле 10×10.'}};
+// запрос к игровому серверу через локальный сервер Amici (токен профиля подставляется там)
+function G(m,p,b){return api('POST','/api/games',{m:m,p:p,b:b||{}}).then(function(r){r=r||{};var d=r.data||{},c=r.code||0;
+ return{code:c,ok:c>=200&&c<300,d:d,err:d.error||d.detail||d.msg||(c==0?'Нет связи с сервером':'Ошибка '+c)}})}
+var tt=0;function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(function(){e.style.display='none'},2800)}
+function stop(){clearInterval(S.timer);clearInterval(S.tick);S.timer=0;S.tick=0}
+function head(t,back){return '<div class="hd">'+(back?'<button class="bk" data-act="hub">← Игры</button>':'')+'<h1>'+t+'</h1><span class="me">'+esc(S.me)+'</span></div>'}
+function view(t,back,html){$('app').innerHTML=head(t,back)+'<div class="body" id="bd">'+html+'</div>'}
+
+// ───────── главная
+function hub(){stop();S.view='hub';
+ if(S.logged===false){view('Игры',false,'<div class="pn2 emp">Чтобы играть, войди в профиль Amici.<br><br><button class="btn pri" data-act="login">Войти в профиль</button></div>');return}
+ var c='';Object.keys(GAMES).forEach(function(k){var g=GAMES[k];c+='<div class="pn2 gc"><span class="em">'+g.e+'</span><b>'+g.n+'</b><p>'+g.d+'</p><button class="btn pri" data-new="'+k+'">Создать комнату</button></div>'});
+ view('Игры',false,'<div class="pn2"><h3>Войти в комнату друга</h3><div class="join"><input id="code" class="t" placeholder="КОД" maxlength="8"><button class="btn pri" data-act="join">Войти по коду</button></div></div>'+
+  '<div class="grid4">'+c+'</div><div class="pn2"><h3>Мои игры</h3><div id="mine"><div class="emp">Загрузка…</div></div></div>');
+ G('GET','/my/').then(function(r){var a=Array.isArray(r.d)?r.d:[],h='';a.forEach(function(x){var g=GAMES[x.game_type]||{n:x.game_type,e:'🎮'};
+  h+='<div class="mine"><b>'+g.e+'</b><span>'+g.n+' <small>· код '+esc(x.invite_code)+' · игроков: '+x.player_count+' · '+(x.status=='playing'?'идёт игра':'ждёт игроков')+'</small></span><button class="btn sm pri" data-res="'+x.room_id+':'+x.game_type+'">Продолжить</button></div>'});
+  if($('mine'))$('mine').innerHTML=h||'<div class="emp">Активных игр нет</div>'})}
+
+// ───────── комната
+function openRoom(id,type){stop();S.id=id;S.type=type;S.view='lobby';S.optKey='';S.info=null;
+ view(GAMES[type].n+' · комната',true,'<div class="lb"><div class="pn2">Код комнаты<span class="code" id="cd">…</span><small class="hint">Друзья вводят его на главной в поле «Войти по коду»</small></div><div class="pn2"><h3>Игроки <small id="pc"></small></h3><div id="pl"></div></div><div class="pn2 wide" id="op"></div></div>');
+ pollLobby();S.timer=setInterval(pollLobby,2000)}
+function pollLobby(){G('GET','/rooms/'+S.id+'/').then(function(r){if(S.view!='lobby')return;if(!r.ok){toast(r.err);return}
+ var d=r.d;S.info=d;if(!S.uid){var mm=d.players.filter(function(p){return p.username==S.me})[0];if(mm)S.uid=mm.id}if(d.status=='playing'){startPlay();return}
+ if(d.status=='finished'){stop();$('op').innerHTML='<div class="emp">Эта партия уже закончилась.<br><br><button class="btn pri" data-act="hub">К списку игр</button></div>';return}
+ $('cd').textContent=d.invite_code||'';$('pc').textContent=d.players.length+' / '+d.max_players;
+ $('pl').innerHTML=d.players.map(function(p){return '<div class="pr"><i>'+esc((p.username||'?').charAt(0).toUpperCase())+'</i><span>'+esc(p.username)+(p.id==d.host_id?' 👑':'')+'</span></div>'}).join('');
+ lobbyOpts()})}
+function chips(key,list,cur,label){return '<div class="opt"><small>'+label+'</small>'+list.map(function(x){return '<span class="chip'+(String(cur)==String(x[0])?' on':'')+'" data-o="'+key+':'+x[0]+'">'+x[1]+'</span>'}).join('')+'</div>'}
+function lobbyOpts(){var d=S.info,t=S.type,host=d.host_id==S.uid,n=d.players.length,o=S.opt[t]||{},h='';
+ var key=t+host+JSON.stringify(o)+n;if(key==S.optKey)return;S.optKey=key;
+ if(!host){$('op').innerHTML='<div class="emp">Ждём, пока хозяин комнаты начнёт игру…</div>';return}
+ if(t=='uno'){h+=chips('mode',[['quick','Быстрая партия'],['points','На очки']],o.mode,'Режим');if(o.mode=='points')h+=chips('target',[[120,'120'],[300,'300'],[500,'500']],o.target,'Играем до (штрафных очков)')}
+ if(t=='loto'){h+=chips('mode',[['classic','Классика: вся карточка'],['line','Одна линия'],['two_lines','Две линии']],o.mode,'Что нужно закрыть');
+  h+=chips('speed',[['normal','Спокойно (5 с)'],['fast','Быстро (3 с)'],['crazy','Безумие (2 с + перемешивание)']],o.speed,'Скорость бочонков');h+=chips('cards',[[1,'1'],[2,'2'],[3,'3']],o.cards,'Карточек у каждого')}
+ if(t=='monopoly'){h+=chips('mode',[['classic','Классика: по очереди'],['fast','Быстрый: круг раз в 24 часа']],o.mode,'Режим');h+=chips('bots',[[0,'Без ботов'],[1,'1 бот'],[2,'2 бота'],[3,'3 бота']],o.bots,'Боты (для игры в одиночку)');
+  h+='<div class="opt"><small>Мир</small><div id="locs"></div></div>';loadLocs()}
+ var need=(t=='seabattle'&&n<2)||(t=='monopoly'&&n<2&&!o.bots);
+ h+='<button class="btn pri" data-act="start"'+(need?' disabled':'')+'>Начать игру</button>'+(need?' <small class="hint">'+(t=='seabattle'?'Для морского боя нужен второй игрок':'Нужен второй игрок или боты')+'</small>':'')+(t=='seabattle'||t=='monopoly'?'':' <small class="hint">Можно начать и одному: играть будут боты</small>');
+ $('op').innerHTML=h}
+function startRoom(){var t=S.type,o=S.opt[t]||{},b={};
+ if(t=='uno')b={uno_mode:o.mode,target:o.target};if(t=='loto')b={mode:o.mode,speed:o.speed,cards:o.cards};if(t=='monopoly')b={mode:o.mode,bot_count:o.bots,location:o.loc};
+ G('POST','/rooms/'+S.id+'/start/',b).then(function(r){if(r.ok)startPlay();else toast(r.err)})}
+function startPlay(){stop();S.view='play';({uno:uno,loto:loto,seabattle:sea,monopoly:mono})[S.type]()}
+function finish(){stop();hub()}
+
+// ───────── УНО
+var U={st:null,pend:-1,busy:false};
+function uno(){U={st:null,pend:-1,busy:false};view('УНО',true,'<div class="uno" id="gm"></div>');fetchUno();S.timer=setInterval(fetchUno,1500)}
+function fetchUno(){if(U.busy)return;G('GET','/uno/'+S.id+'/state/').then(function(r){if(S.view!='play'||S.type!='uno')return;if(r.ok){U.st=r.d;drawUno()}else toast(r.err)})}
+function unoAct(p,b){if(U.busy)return;U.busy=true;G('POST','/uno/'+S.id+'/'+p+'/',b||{}).then(function(r){U.busy=false;if(r.ok&&r.d&&r.d.players){U.st=r.d;drawUno()}else{if(!r.ok)toast(r.err);fetchUno()}})}
+function unoCan(c){var s=U.st;if(!s||!s.my_turn)return false;var t=c.type;if(s.draw_stack>0)return s.stack_kind=='draw2'?(t=='draw2'||t=='wild4'):t=='wild4';
+ if(t=='wild'||t=='wild4')return true;if(c.color==s.color)return true;return !!(s.top_card&&c.value==s.top_card.value)}
+var UL={skip:'⊘',reverse:'⇄',draw2:'+2',wild:'★',wild4:'+4'};
+function ucard(c,cls,att){return '<div class="uc '+c.color+' '+(cls||'')+'" '+(att||'')+'><b>'+(UL[c.value]||esc(c.value))+'</b></div>'}
+function drawUno(){var s=U.st,g=$('gm');if(!s||!g)return;var h='<div class="ops">';
+ s.players.forEach(function(p){h+='<div class="op'+(p.is_current?' cur':'')+(p.eliminated?' out':'')+'"><b>'+(p.kind=='bot'?'🤖 ':'')+esc(p.name)+(p.seat==s.my_seat?' (ты)':'')+'</b><small>карт: '+p.count+(p.said_uno?' · УНО!':'')+(s.mode=='points'?' · очки: '+p.score:'')+(p.eliminated?' · выбыл':'')+'</small></div>'});
+ h+='</div><div class="mid"><div class="pile" data-act="udraw"><div class="uc back big"><b>УНО</b></div><small>'+(s.draw_stack>0?'Взять '+s.draw_stack:'Взять карту')+' · в колоде '+s.deck_count+'</small></div>';
+ h+='<div style="text-align:center">'+(s.top_card?ucard(s.top_card,'big'):'')+'<div class="cdot '+s.color+'" title="Текущий цвет"></div></div>';
+ h+='<div class="nfo"><b>'+(s.my_turn?'Твой ход':(s.status=='playing'?'Ходит '+esc(((s.players[s.turn]||{}).name)||''):''))+'</b>'+esc(s.last_action||'')+(s.draw_stack>0?'<br>Штраф: '+(s.stack_kind=='draw2'?'+2':'+4')+'. Ответь такой же картой или возьми '+s.draw_stack+'.':'')+(s.mode=='points'?'<br>Раздача '+s.round+', до '+s.target+' очков':'')+'</div></div>';
+ h+='<div class="hand">'+s.my_hand.map(function(c,i){var ok=unoCan(c);return ucard(c,ok?'ok':'','data-card="'+i+'"')}).join('')+'</div>';
+ h+='<div style="text-align:center">'+(s.my_hand.length<=2&&s.status=='playing'?'<button class="unob" data-act="usay">УНО!</button>':'')+'</div>';
+ if(U.pend>=0)h+='<div class="ov"><div class="box"><h2>Выбери цвет</h2><div class="pickc">'+['red','yellow','green','blue'].map(function(c){return '<i class="'+c+'" data-col="'+c+'"></i>'}).join('')+'</div><div class="cr"><button class="btn sm" data-act="ucancel">Отмена</button></div></div></div>';
+ if(s.phase=='round_over'&&s.status=='playing'){var rr=s.round_result||{},w=s.players[rr.winner_seat];h+='<div class="ov"><div class="box"><h2>Раздача окончена</h2><p>Победил: <b>'+esc(w?w.name:'?')+'</b></p>'+(s.mode=='points'?'<p>'+s.players.map(function(p){return esc(p.name)+': '+p.score}).join('<br>')+'</p>':'')+'<div class="cr"><button class="btn pri" data-act="unext">Следующая раздача</button></div></div></div>'}
+ if(s.status=='finished'){stop();var wn=s.winner;h+='<div class="ov"><div class="box"><h2>'+(wn&&wn.is_me?'🎉 Ты победил!':'Игра окончена')+'</h2><p>'+(wn?'Победитель: <b>'+esc(wn.name)+'</b>':'')+'</p><div class="cr"><button class="btn pri" data-act="hub">К списку игр</button></div></div></div>'}
+ g.innerHTML=h}
+function unoPlay(i){var s=U.st;if(!s)return;var c=s.my_hand[i];if(!c)return;
+ if(!s.my_turn){toast('Сейчас не твой ход');return}if(!unoCan(c)){toast('Так сходить нельзя');return}
+ if(c.type=='wild'||c.type=='wild4'){U.pend=i;drawUno();return}unoAct('play',{card_index:i})}
+
+// ───────── Лото
+var L={st:null,at:0,last:null,marked:{}};
+function loto(){L={st:null,at:0,last:null,marked:{}};view('Лото',true,'<div class="lt" id="gm"></div>');fetchLoto();S.timer=setInterval(fetchLoto,1000);S.tick=setInterval(lotoTick,250)}
+function fetchLoto(){G('GET','/loto/'+S.id+'/state/').then(function(r){if(S.view!='play'||S.type!='loto')return;if(!r.ok){toast(r.err);return}
+ var s=r.d;L.at=Date.now()+(s.seconds_to_next==null?0:s.seconds_to_next*1000);L.st=s;drawLoto()})}
+function lotoTick(){var e=$('lcd'),s=L.st;if(!e||!s||s.status!='playing')return;e.textContent=s.barrels_left?'Следующий бочонок через '+Math.max(0,Math.ceil((L.at-Date.now())/1000))+' с':'Бочонки закончились'}
+var LM={classic:'Классика: закрыть всю карточку',line:'Закрыть любую линию',two_lines:'Закрыть две линии'};
+function drawLoto(){var s=L.st,g=$('gm');if(!s||!g)return;var called={};(s.called_barrels||[]).forEach(function(n){called[n]=1});
+ var pop=L.last!==s.last_barrel&&s.last_barrel!=null;L.last=s.last_barrel;
+ var h='<div><div class="pn2" style="text-align:center"><small class="hint">'+esc(LM[s.mode]||s.mode)+'</small><div class="barrel'+(pop?' pop':'')+'">'+(s.last_barrel==null?'—':s.last_barrel)+'</div><div id="lcd" class="hint"></div><div class="hint">Осталось бочонков: '+s.barrels_left+' · игроков: '+s.player_count+'</div></div><div class="nums">';
+ for(var n=1;n<=90;n++)h+='<i class="'+(called[n]?(n==s.last_barrel?'last':'on'):'')+'">'+n+'</i>';h+='</div></div><div>';
+ (s.my_cards||[]).forEach(function(c){var mk={};(c.marked||[]).forEach(function(n){mk[n]=1});(L.marked[c.card_index]||[]).forEach(function(n){mk[n]=1});
+  h+='<div class="lcard"><div class="lg">';c.grid.forEach(function(row){row.forEach(function(n){h+=!n?'<i></i>':'<i class="n'+(mk[n]?' m':(called[n]?' c':''))+'" data-n="'+n+'" data-ci="'+c.card_index+'">'+n+'</i>'})});h+='</div></div>'});
+ if(s.status=='playing')h+='<button class="claim" data-act="lclaim">ЛОТО! Заявить победу</button>';
+ h+='</div>';
+ if(s.status=='finished'){stop();var w=s.winner;h+='<div class="ov"><div class="box"><h2>'+(w&&w.id==S.uid?'🎉 Ты выиграл!':'Игра окончена')+'</h2><p>'+(w?'Победитель: <b>'+esc(w.username)+'</b>':'')+'</p><div class="cr"><button class="btn pri" data-act="hub">К списку игр</button></div></div></div>'}
+ g.innerHTML=h;lotoTick()}
+function lotoMark(n,ci){(L.marked[ci]=L.marked[ci]||[]).push(n);drawLoto();G('POST','/loto/'+S.id+'/mark/',{number:n,card_index:ci}).then(function(r){if(!r.ok){toast(r.err);L.marked[ci]=(L.marked[ci]||[]).filter(function(x){return x!=n});drawLoto()}})}
+function lotoClaim(){G('POST','/loto/'+S.id+'/claim/',{}).then(function(r){if(r.ok)fetchLoto();else toast(r.err||'Победа не засчитана: проверь отметки')})}
+
+// ───────── Морской бой
+var SIZES=[4,3,3,2,2,2,1,1,1,1],SB={st:null,pl:[],horiz:true,hov:null,busy:false};
+function sea(){SB={st:null,pl:[],horiz:true,hov:null,busy:false};view('Морской бой',true,'<div id="gm"></div>');fetchSea();S.timer=setInterval(fetchSea,1500)}
+function fetchSea(){if(SB.busy)return;G('GET','/seabattle/'+S.id+'/state/').then(function(r){if(S.view!='play'||S.type!='seabattle')return;if(!r.ok){toast(r.err);return}
+ var was=SB.st&&SB.st.i_placed;SB.st=r.d;if(!(SB.st.phase=='placement'&&!SB.st.i_placed&&$('sbp')))drawSea()})}
+function cellsOf(x,y,size,h){var a=[];for(var i=0;i<size;i++)a.push([h?x+i:x,h?y:y+i]);return a}
+function occ(){var o={};SB.pl.forEach(function(sh,k){sh.forEach(function(c){o[c[0]+','+c[1]]=k})});return o}
+function canPut(cs,skip){var o=occ();for(var i=0;i<cs.length;i++){var x=cs[i][0],y=cs[i][1];if(x<0||y<0||x>9||y>9)return false;
+ for(var dx=-1;dx<=1;dx++)for(var dy=-1;dy<=1;dy++){var k=o[(x+dx)+','+(y+dy)];if(k!==undefined&&k!==skip)return false}}return true}
+function nextSize(){var left=SIZES.slice();SB.pl.forEach(function(sh){var i=left.indexOf(sh.length);if(i>=0)left.splice(i,1)});return left.length?left[0]:0}
+function randomFleet(){for(var t=0;t<200;t++){SB.pl=[];var ok=true;for(var i=0;i<SIZES.length&&ok;i++){var done=false;for(var k=0;k<200&&!done;k++){var h=Math.random()<.5,x=Math.floor(Math.random()*10),y=Math.floor(Math.random()*10),cs=cellsOf(x,y,SIZES[i],h);if(canPut(cs)){SB.pl.push(cs);done=true}}ok=done}if(ok)return}SB.pl=[]}
+function drawSea(){var s=SB.st,g=$('gm');if(!s||!g)return;var h='';
+ if(s.phase=='placement'&&!s.i_placed){var ns=nextSize(),o=occ(),pv={},bad=false;
+  if(SB.hov&&ns){var cs=cellsOf(SB.hov[0],SB.hov[1],ns,SB.horiz);bad=!canPut(cs);cs.forEach(function(c){pv[c[0]+','+c[1]]=1})}
+  h+='<div class="stat">Расставь корабли: '+(ns?'ставим корабль из '+ns+' кл.':'все 10 кораблей на месте')+'</div><div class="sb"><div class="sbw"><div class="sg p" id="sbp">';
+  for(var y=0;y<10;y++)for(var x=0;x<10;x++){var k=x+','+y;h+='<i data-x="'+x+'" data-y="'+y+'" class="'+(o[k]!==undefined?'s':pv[k]?(bad?'pb':'pv'):'')+'"></i>'}
+  h+='</div></div><div class="sbw" style="min-width:210px"><div class="pn2" style="text-align:left">Осталось: '+(function(){var l=SIZES.slice();SB.pl.forEach(function(sh){var i=l.indexOf(sh.length);if(i>=0)l.splice(i,1)});return l.length?l.join(', '):'—'})()+'<br><small class="hint">Клик по полю ставит корабль. Клик по уже поставленному убирает его.</small></div></div></div>';
+  h+='<div class="sbc"><button class="btn" data-act="srot">'+(SB.horiz?'Горизонтально ↔':'Вертикально ↕')+'</button><button class="btn" data-act="srnd">Случайно</button><button class="btn" data-act="sclr">Сбросить</button><button class="btn pri" data-act="sok"'+(SB.pl.length==10?'':' disabled')+'>Готов к бою</button></div>';
+  g.innerHTML=h;return}
+ var mine={};(s.my_ships||[]).forEach(function(c){mine[c[0]+','+c[1]]='s'});(s.shots_on_me||[]).forEach(function(c){mine[c[0]+','+c[1]]=c[2]});
+ var th={};(s.my_shots||[]).forEach(function(c){th[c[0]+','+c[1]]=c[2]});
+ var stat=s.phase=='placement'?'Ждём, пока соперник расставит корабли…':s.phase=='battle'?(s.my_turn?'🎯 Твой ход: стреляй по полю соперника':'Ход соперника ('+esc(s.opponent||'')+')'):'';
+ h+='<div class="stat">'+stat+'</div><div class="sb"><div class="sbw"><h3>Моё поле</h3><div class="sg">';
+ for(var y=0;y<10;y++)for(var x=0;x<10;x++){var v=mine[x+','+y];h+='<i class="'+(v=='s'?'s':v||'')+'"></i>'}
+ h+='</div></div><div class="sbw"><h3>Поле соперника</h3><div class="sg'+(s.phase=='battle'&&s.my_turn?' t':'')+'">';
+ for(var y=0;y<10;y++)for(var x=0;x<10;x++){var v=th[x+','+y];h+='<i data-fx="'+x+'" data-fy="'+y+'" class="'+(v||'')+'"></i>'}h+='</div></div></div>';
+ if(s.phase=='finished'){stop();h+='<div class="ov"><div class="box"><h2>'+(s.i_won?'🎉 Победа!':'Поражение')+'</h2><p>'+(s.i_won?'Все корабли соперника потоплены.':'Твой флот потоплен.')+'</p><div class="cr"><button class="btn pri" data-act="hub">К списку игр</button></div></div></div>'}
+ g.innerHTML=h}
+function seaPlace(x,y){var o=occ(),k=o[x+','+y];if(k!==undefined){SB.pl.splice(k,1);drawSea();return}var ns=nextSize();if(!ns)return;var cs=cellsOf(x,y,ns,SB.horiz);if(!canPut(cs)){toast('Тут корабль не встанет: корабли не должны касаться друг друга');return}SB.pl.push(cs);drawSea()}
+function seaFire(x,y){if(SB.busy||!SB.st||!SB.st.my_turn)return;SB.busy=true;G('POST','/seabattle/'+S.id+'/fire/',{x:x,y:y}).then(function(r){SB.busy=false;if(r.ok){SB.st=Object.assign(SB.st,r.d);drawSea();if(r.d.result=='kill')toast('Потопил!');else if(r.d.result=='hit')toast('Попал! Стреляй ещё')}else{toast(r.err);fetchSea()}})}
+function seaReady(){if(SB.pl.length!=10)return;SB.busy=true;G('POST','/seabattle/'+S.id+'/place/',{ships:SB.pl}).then(function(r){SB.busy=false;if(r.ok){SB.st=Object.assign(SB.st||{},r.d);drawSea()}else toast(r.err)})}
+
+// ───────── Монополия
+var MC={brown:'#8b5a2b',cyan:'#7dd3fc',pink:'#f472b6',orange:'#fb923c',red:'#ef4444',yellow:'#facc15',green:'#22c55e',blue:'#2563eb'},PC=['#ef4444','#3b82f6','#22c55e','#f59e0b'];
+var MI={go:'▶',jail:'🔒',parking:'🅿️',go_jail:'👮',chance:'❓',chest:'📦',tax:'💸',railroad:'🚂',utility:'💡'},DICE='⚀⚁⚂⚃⚄⚅';
+var M={st:null,dice:null,log:[],busy:false,locs:null};
+function mono(){M={st:null,dice:null,log:[],busy:false,locs:M.locs};view('Монополия',true,'<div class="mo" id="gm"></div>');fetchMono();S.timer=setInterval(fetchMono,2000)}
+function fetchMono(){if(M.busy)return;G('GET','/monopoly/'+S.id+'/state/').then(function(r){if(S.view!='play'||S.type!='monopoly')return;if(r.ok){M.st=r.d;drawMono()}else toast(r.err)})}
+function monoPos(i){if(i<=10)return[10,10-i];if(i<20)return[20-i,0];if(i==20)return[0,0];if(i<30)return[0,i-20];if(i==30)return[0,10];return[i-30,10]}
+function evText(e){switch(e.type){case'passed_go':return'Прошёл СТАРТ: +'+e.amount;case'jail_fine':return'Штраф −'+e.amount;case'out_of_jail':return e.msg||'Вышел из тюрьмы';case'go_jail':return'Отправлен в тюрьму 👮';
+ case'tax':return'Налог «'+e.name+'» −'+e.amount;case'rent':return'Аренда −'+e.amount+' → '+e.to;case'chance':case'chest':return'«'+e.card+'»';case'round_complete':return e.msg||'Круг завершён';default:return e.msg||''}}
+function mlog(t){if(t){M.log.unshift(t);M.log=M.log.slice(0,12)}}
+function drawMono(){var s=M.st,g=$('gm');if(!s||!g)return;var me=s.me,byId={},seat={};s.players.forEach(function(p){byId[p.id]=p;seat[p.id]=p.seat});
+ var props={};s.properties.forEach(function(p){props[p.cell_id]=p});var cur=s.players.filter(function(p){return p.is_current})[0],h='<div class="board">';
+ s.board.forEach(function(c,i){var rc=monoPos(i),p=props[c.id],own=p&&p.owner_id!=null?seat[p.owner_id]:null;
+  var here=s.players.filter(function(q){return q.position==i&&!q.is_bankrupt});
+  var inner=(c.color&&MC[c.color]?'<div class="cs" style="background:'+MC[c.color]+'"></div>':'')+(MI[c.type]&&!c.color?'<div class="ic">'+MI[c.type]+'</div>':'')+'<div class="nm">'+esc(c.name)+'</div>'+(c.price&&c.type!='tax'?'<div class="pc">'+c.price+'</div>':c.type=='tax'?'<div class="pc">−'+c.price+'</div>':'');
+  h+='<div class="mc'+(p&&p.is_mortgaged?' mort':'')+(cur&&cur.position==i?' cur':'')+'" style="grid-area:'+(rc[0]+1)+'/'+(rc[1]+1)+';'+(own!=null?'border-color:'+PC[own%4]:'')+'">'+inner+(p&&p.houses?'<span class="hs">'+(p.houses>=5?'🏨':'🏠'.repeat(p.houses))+'</span>':'')+
+   (here.length?'<div class="tk">'+here.map(function(q){return '<i style="background:'+PC[q.seat%4]+'"></i>'}).join('')+'</div>':'')+'</div>'});
+ // центр: действия
+ var c='<div class="ctr"><h3>'+(s.mode=='fast'?'Быстрый режим':'Классика')+' · круг '+s.round+'</h3>';
+ if(M.dice)c+='<div class="dice">'+DICE.charAt(M.dice[0]-1)+DICE.charAt(M.dice[1]-1)+'</div>';
+ if(s.status=='playing'&&me&&!me.is_bankrupt){var myTurn=s.mode=='fast'||s.current_seat==me.seat,cell=s.board[me.position],pr=props[me.position];
+  if(me.awaiting_buy&&myTurn){c+='<div><b>'+esc(cell.name)+'</b> · '+cell.price+'</div><div><button class="btn" data-act="mbuy">Купить</button> <button class="btn al" data-act="mskip">Отказаться</button></div>'}
+  else if(myTurn){if(s.mode=='fast')c+='<button class="btn al" data-act="mround">Начать круг</button> ';c+='<button class="btn" data-act="mroll">🎲 Бросить кубики</button>'}
+  else c+='<div>Ходит <b>'+esc(cur?cur.username:'…')+'</b></div>';
+  if(cell&&cell.type=='street'&&pr&&pr.owner_id==me.id&&pr.houses<5)c+='<div><button class="btn al" data-act="mbuild">Построить на «'+esc(cell.name)+'» ('+cell.house_cost+')</button></div>';
+  if(s.mode=='fast'&&me.next_round_available_at){var w=new Date(me.next_round_available_at)-Date.now();if(w>0)c+='<div class="hint">Следующий круг через '+Math.ceil(w/3600000)+' ч</div>'}}
+ else if(me&&me.is_bankrupt)c+='<div>Ты обанкротился</div>';
+ c+='<div class="log">'+M.log.map(function(t){return '<div>'+esc(t)+'</div>'}).join('')+'</div></div>';
+ h+=c+'</div><div class="side"><div class="pn2"><h3>Игроки</h3>'+s.players.map(function(p){return '<div class="pl2'+(p.is_current?' cur':'')+(p.is_bankrupt?' out':'')+'"><i style="background:'+PC[p.seat%4]+'"></i><span>'+(p.is_bot?'🤖 ':'')+esc(p.username)+(me&&p.id==me.id?' (ты)':'')+'<small>'+(p.is_bankrupt?'банкрот':p.in_jail?'в тюрьме':'клетка '+p.position)+'</small></span><b>'+p.money+'</b></div>'}).join('')+'</div>';
+ if(s.auctions&&s.auctions.length)h+='<div class="pn2"><h3>Аукцион</h3>'+s.auctions.map(function(a){var cl=s.board[a.cell_id]||{},who=byId[a.current_bidder_id];return '<div class="au"><b>'+esc(cl.name||'клетка')+'</b><br>Ставка: '+a.current_bid+(who?' ('+esc(who.username)+')':'')+'<div class="cr">'+[10,50,100].map(function(d){return '<button class="btn sm" data-bid="'+a.id+':'+(a.current_bid+d)+'">+'+d+'</button>'}).join('')+'</div></div>'}).join('')+'</div>';
+ h+='</div>';
+ if(s.finished){stop();h+='<div class="ov"><div class="box"><h2>'+(me&&s.winner_id==me.id?'🎉 Ты победил!':'Игра окончена')+'</h2><p>'+(s.winner_name?'Победитель: <b>'+esc(s.winner_name)+'</b>'+(me&&s.winner_id==me.id?'<br>Награда: '+s.win_reward+' монет':''):'')+'</p><div class="cr"><button class="btn pri" data-act="hub">К списку игр</button></div></div></div>'}
+ g.innerHTML=h}
+function monoCall(p,b,after){if(M.busy)return;M.busy=true;G('POST','/monopoly/'+S.id+'/'+p+'/',b||{}).then(function(r){M.busy=false;if(!r.ok){toast(r.err);fetchMono();return}if(after)after(r.d);fetchMono()})}
+function monoRoll(){monoCall('roll',{},function(d){M.dice=d.dice;mlog('Выпало '+d.dice[0]+' и '+d.dice[1]+(d.double?' (дубль)':''));(d.events||[]).forEach(function(e){mlog(evText(e))})})}
+function loadLocs(){var show=function(){var l=M.locs,e=$('locs');if(!l||!e)return;var o=S.opt.monopoly;
+ e.innerHTML=l.locations.map(function(x){var ok=x.unlocked&&x.ready;return '<span class="chip'+(o.loc==x.id?' on':'')+'" data-'+(ok?'loc':'unl')+'="'+x.id+'">'+x.emoji+' '+esc(x.name)+(!x.ready?' (скоро)':!x.unlocked?' 🔒 '+x.price:'')+(x.won?' ★':'')+'</span>'}).join('')+'<div class="hint">Монет: '+l.points+'. Закрытый мир открывается за монеты по нажатию на него.</div>'};
+ if(M.locs){show();return}G('GET','/monopoly/locations/').then(function(r){if(r.ok){M.locs=r.d;show()}})}
+
+// ───────── события
+document.addEventListener('click',function(ev){var t=ev.target,e;
+ if(e=t.closest('[data-act]')){var a=e.dataset.act;snd('click');
+  if(a=='hub'){S.view='hub';hub()}else if(a=='login')api('POST','/api/launch',{app:'login'});
+  else if(a=='join'){var c=($('code').value||'').trim().toUpperCase();if(!c){toast('Введи код комнаты');return}G('POST','/rooms/join/',{invite_code:c}).then(function(r){if(r.ok)openRoom(r.d.room_id,r.d.game_type);else toast(r.err=='Комната полна'?r.err:'Комната с таким кодом не найдена или игра уже началась')})}
+  else if(a=='start')startRoom();
+  else if(a=='udraw')unoAct('draw');else if(a=='usay')unoAct('uno');else if(a=='unext')unoAct('next-round');else if(a=='ucancel'){U.pend=-1;drawUno()}
+  else if(a=='lclaim')lotoClaim();
+  else if(a=='srot'){SB.horiz=!SB.horiz;drawSea()}else if(a=='srnd'){randomFleet();drawSea()}else if(a=='sclr'){SB.pl=[];drawSea()}else if(a=='sok')seaReady();
+  else if(a=='mroll')monoRoll();else if(a=='mround')monoCall('start-round',{},function(){mlog('Круг начат')});
+  else if(a=='mbuy')monoCall('buy',{},function(d){mlog('Куплено: '+d.cell+' за '+d.price)});else if(a=='mskip')monoCall('decline',{},function(){mlog('Отказ от покупки')});
+  else if(a=='mbuild'){var me=M.st&&M.st.me;if(me)monoCall('build',{cell_id:me.position},function(d){mlog('Построено: '+(d.label||'дом'))})}
+  return}
+ if(e=t.closest('[data-new]')){snd('click');var k=e.dataset['new'];G('POST','/rooms/create/',{game_type:k}).then(function(r){if(r.ok)openRoom(r.d.room_id,k);else toast(r.err)});return}
+ if(e=t.closest('[data-res]')){var p=e.dataset.res.split(':');openRoom(+p[0],p[1]);return}
+ if(e=t.closest('[data-o]')){var kv=e.dataset.o.split(':'),o=S.opt[S.type];o[kv[0]]=/^\d+$/.test(kv[1])?+kv[1]:kv[1];S.optKey='';lobbyOpts();return}
+ if(e=t.closest('[data-loc]')){S.opt.monopoly.loc=e.dataset.loc;S.optKey='';lobbyOpts();return}
+ if(e=t.closest('[data-unl]')){G('POST','/monopoly/unlock/',{location:e.dataset.unl}).then(function(r){if(r.ok){toast('Мир открыт');M.locs=null;S.optKey='';lobbyOpts()}else toast(r.err)});return}
+ if(e=t.closest('[data-card]')){unoPlay(+e.dataset.card);return}
+ if(e=t.closest('[data-col]')){var i=U.pend;U.pend=-1;if(i>=0)unoAct('play',{card_index:i,color:e.dataset.col});return}
+ if(e=t.closest('[data-n]')){var n=+e.dataset.n,ci=+e.dataset.ci;if(e.classList.contains('c'))lotoMark(n,ci);else if(!e.classList.contains('m'))toast('Этот бочонок ещё не вызван');return}
+ if(e=t.closest('#sbp i')){seaPlace(+e.dataset.x,+e.dataset.y);return}
+ if(e=t.closest('[data-fx]')){if(!e.className)seaFire(+e.dataset.fx,+e.dataset.fy);return}
+ if(e=t.closest('[data-bid]')){var q=e.dataset.bid.split(':');monoCall('auctions/'+q[0]+'/bid',{amount:+q[1]},function(){mlog('Ставка '+q[1])});return}
+});
+document.addEventListener('mouseover',function(ev){var e=ev.target.closest('#sbp i');if(!e||!SB.st||SB.st.i_placed)return;var h=[+e.dataset.x,+e.dataset.y];if(!SB.hov||SB.hov[0]!=h[0]||SB.hov[1]!=h[1]){SB.hov=h;drawSea()}});
+document.addEventListener('keydown',function(ev){if((ev.key=='r'||ev.key=='к'||ev.key=='R')&&S.view=='play'&&S.type=='seabattle'&&SB.st&&!SB.st.i_placed){SB.horiz=!SB.horiz;drawSea()}});
+document.addEventListener('keydown',function(ev){if(ev.key=='Enter'&&ev.target.id=='code'){var b=document.querySelector('[data-act=join]');if(b)b.click()}});
+// старт: кто я
+api('GET','/api/me').then(function(r){if(r&&r.username){S.me=r.username;S.uid=r.id;S.logged=true}else S.logged=false;hub()});
+</script></body></html>

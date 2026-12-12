@@ -21,6 +21,8 @@ CFG = Path.home() / ".config" / "amici"
 PROFILE, TOKEN = CFG / "profile.json", CFG / "token"
 HW = Path("/var/lib/amici/hw-status.json")
 STICKERS = CFG / "stickers.json"
+TRASH = Path.home() / ".local" / "share" / "Trash"   # общая корзина (её же использует Thunar)
+TRASH_POS = CFG / "trash.json"
 WALLS = {"cloud", "sky", "peach", "lilac", "mint", "dusk", "pearl", "night"}
 CUSTOM_WP = CFG / "wallpaper.img"
 QUICK = {"open": False, "t": 0.0}
@@ -64,6 +66,7 @@ APPS = {
     "feed": [OPEN, "feed.html", "Лента Amici", "620", "760"],
     "music": [OPEN, "music.html", "Мои коллекции", "540", "482"],
     "finance": [OPEN, "finance.html", "Финансы", "1040", "720"],
+    "games": [OPEN, "games.html", "Игры Amici", "1120", "780"],
     "store": [OPEN, "store.html", "Магазин Amici", "920", "640"],
     "login": [OPEN, "login.html", "Профиль Amici", "560", "440"],
     "settings": [OPEN, "settings.html", "Настройки Amici", "900", "620"],
@@ -112,6 +115,20 @@ def _do(req, timeout):
 def remote(method, path, data=None, auth=True, timeout=12):
     body = json.dumps(data).encode() if data is not None else None
     req = urllib.request.Request(api_base() + path, data=body, method=method, headers=_headers(True, auth))
+    return _do(req, timeout)
+
+
+GAME_PATH = re.compile(r"^/(rooms/create|rooms/join|rooms/\d+|rooms/\d+/start|my|uno/\d+/(state|play|draw|uno|next-round)"
+                       r"|loto/\d+/(state|mark|claim)|seabattle/\d+/(state|place|fire)"
+                       r"|monopoly/(locations|unlock|\d+/(state|roll|start-round|buy|decline|build|auctions|auctions/\d+/bid)))/$")
+
+
+def remote_game(method, path, data=None, timeout=25):
+    """Игры (УНО, Лото, Морской бой, Монополия) живут на сервере Amici в /minigames/ (не в /api/v1)."""
+    base = api_base()
+    site = base.split("/api/")[0] if "/api/" in base else base
+    body = json.dumps(data).encode() if data is not None else None
+    req = urllib.request.Request(site + "/minigames" + path, data=body, method=method, headers=_headers(True, True))
     return _do(req, timeout)
 
 
@@ -1131,6 +1148,72 @@ def app_icon_path(name):
     return found
 
 
+# ───────────────────────── корзина ─────────────────────────
+# Корзина стандартная (freedesktop): Thunar при удалении кладёт файлы в ~/.local/share/Trash, там их можно и восстановить.
+TRASH_OK = tuple(str(Path.home()) + x for x in ("/",)) + ("/media/", "/mnt/", "/run/media/")
+
+
+def trash_count():
+    try:
+        return len(os.listdir(TRASH / "files"))
+    except OSError:
+        return 0
+
+
+def trash_empty():
+    """Безвозвратно удаляет всё из корзины. Возвращает число удалённых объектов."""
+    n = 0
+    for sub in ("files", "info"):
+        d = TRASH / sub
+        if not d.is_dir():
+            continue
+        for name in os.listdir(d):
+            p = d / name
+            try:
+                if p.is_dir() and not p.is_symlink():
+                    shutil.rmtree(p)
+                else:
+                    p.unlink()
+                if sub == "files":
+                    n += 1
+            except OSError:
+                pass
+    try:
+        (TRASH / "directorysizes").unlink()
+    except OSError:
+        pass
+    return n
+
+
+def trash_put(uris):
+    """Кладёт файлы в корзину (перетащили на значок). Только из домашней папки и со съёмных носителей: системные пути не трогаем."""
+    from urllib.parse import unquote
+    done, bad = 0, []
+    for u in (uris or [])[:200]:
+        u = str(u).strip()
+        if not u.startswith("file://"):
+            continue
+        path = os.path.realpath(unquote(urlparse(u).path))
+        home = str(Path.home())
+        if path == home or str(TRASH) in path or not path.startswith(TRASH_OK) or not os.path.lexists(path):
+            bad.append(os.path.basename(path) or path)
+            continue
+        code, out = sh(["gio", "trash", "--", path], 120)
+        if code == 0:
+            done += 1
+        else:
+            bad.append(os.path.basename(path))
+    return {"ok": not bad, "done": done, "failed": bad, "count": trash_count()}
+
+
+def trash_pos():
+    try:
+        d = json.loads(TRASH_POS.read_text())
+        return {"x": int(d["x"]), "y": int(d["y"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 # ───────────────────────── съёмные устройства: флешки, внешние диски ─────────────────────────
 # Показываем только съёмные диски (USB, SD, внешние жёсткие). Системный диск и носитель, с которого загружен live-образ,
 # в список не попадают, поэтому извлечь их по ошибке нельзя.
@@ -1756,6 +1839,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"open": QUICK["open"]})
         if p == "/api/eject":
             return self.send(200, {"open": EJECT["open"]})
+        if p == "/api/trash":
+            return self.send(200, {"count": trash_count(), "pos": trash_pos()})
         if p == "/api/drives":
             return self.send(200, {"drives": drives_all()})
         if p == "/api/state":
@@ -1767,6 +1852,7 @@ class H(BaseHTTPRequestHandler):
             d["kbd"] = kbd_current()
             d["osk"] = OSK["visible"]
             d["quiet"] = QUIET["on"]
+            d["trash"] = trash_count()
             return self.send(200, d)
         if p == "/api/stickers":
             return self.send(200, json.loads(STICKERS.read_text()) if STICKERS.exists() else {"items": []})
@@ -1962,6 +2048,25 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, popup(QUICK, b.get("action")))
         if p == "/api/eject":
             return self.send(200, popup(EJECT, b.get("action")))
+        if p == "/api/trash":
+            act = b.get("action")
+            if act == "empty":
+                return self.send(200, {"ok": True, "removed": trash_empty(), "count": trash_count()})
+            if act == "put":
+                return self.send(200, trash_put(b.get("uris")))
+            if act == "pos":
+                try:
+                    TRASH_POS.write_text(json.dumps({"x": int(b["x"]), "y": int(b["y"])}))
+                except (OSError, ValueError, KeyError, TypeError):
+                    return self.send(400, {"ok": False})
+                return self.send(200, {"ok": True})
+            if act == "open":
+                try:
+                    subprocess.Popen(["thunar", "trash:///"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except OSError as e:
+                    return self.send(200, {"ok": False, "detail": str(e)})
+                return self.send(200, {"ok": True})
+            return self.send(400, {"ok": False})
         if p == "/api/drives/open":
             return self.send(200, drive_open(str(b.get("id") or "")))
         if p == "/api/drives/eject":
@@ -1986,6 +2091,12 @@ class H(BaseHTTPRequestHandler):
             if m not in ("GET", "POST", "PATCH", "DELETE") or ".." in path or not re.match(r"^/finance/[\w/?=&.%+:,-]*$", path):
                 return self.send(400, {"code": 400, "data": {"detail": "неверный запрос"}})
             c, d = remote(m, path, (b.get("b") or {}) if m in ("POST", "PATCH") else None, timeout=30)
+            return self.send(200, {"code": c, "data": d})
+        if p == "/api/games":
+            path, m = str(b.get("p", "")), str(b.get("m", "GET")).upper()
+            if m not in ("GET", "POST") or not GAME_PATH.match(path):
+                return self.send(400, {"code": 400, "data": {"error": "неверный запрос"}})
+            c, d = remote_game(m, path, (b.get("b") or {}) if m == "POST" else None)
             return self.send(200, {"code": c, "data": d})
         if p == "/api/launch":
             app = str(b.get("app") or "")

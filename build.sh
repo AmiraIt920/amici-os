@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" -eq 0 ] || { echo "Запусти от root: sudo ./build.sh"; exit 1; }
-VER="${AMICI_VERSION:-0.8.9}"
+VER="${AMICI_VERSION:-0.8.11}"
 apt-get update
 apt-get install -y live-build debootstrap xorriso squashfs-tools mtools dosfstools \
   grub-efi-ia32-bin grub-efi-amd64-bin grub-pc-bin

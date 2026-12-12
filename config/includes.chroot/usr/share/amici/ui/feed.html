@@ -84,9 +84,10 @@ function post(p){var u=p.user||{};
  +'<div class="ac"><button class="btn'+(liked?' on':'')+'" data-like="'+p.id+'" data-on="'+(liked?1:0)+'">'+GLYPH('heart',16)+' <span>'+(p.likes_count||0)+'</span></button>'
  +'<button class="btn" data-rb="'+p.id+'">'+(ur?REA[ur]:'🙂')+' <span>'+(p.reactions_count||0)+'</span></button><div class="rp" id="rp'+p.id+'">'+Object.keys(REA).map(function(k){return '<span data-react="'+k+'" data-p="'+p.id+'">'+REA[k]+'</span>'}).join('')+'</div>'
  +'<button class="btn" data-cm="'+p.id+'">'+GLYPH('comment',16)+' <span>'+(p.comments_count||0)+'</span></button></div><div class="cm" id="cm'+p.id+'" style="display:none"></div></div>'}
+var FSIG='';
 function load(reset){if(reset)page=1;api('GET','/api/feed?page='+page).then(function(j){
  if(!j||j.detail&&!j.results&&!Array.isArray(j)){$('list').innerHTML='<div class="emp">Войди в профиль Amici (меню → Настройки → Профиль), чтобы увидеть ленту</div>';return}
- var a=listOf(j);var h=a.map(post).join('');if(page==1)$('list').innerHTML=h||'<div class="emp">В ленте пока пусто</div>';else $('list').insertAdjacentHTML('beforeend',h);
+ var sg=JSON.stringify(j);if(page==1){if(!reset&&sg===FSIG)return;FSIG=sg}var a=listOf(j);var h=a.map(post).join('');if(page==1)$('list').innerHTML=h||'<div class="emp">В ленте пока пусто</div>';else $('list').insertAdjacentHTML('beforeend',h);
  $('more').style.display=(j&&j.next)?'':'none'})}
 $('more').onclick=function(){page++;load(false)};
 function comments(id){var box=$('cm'+id);api('GET','/api/post/comments?id='+id).then(function(j){var a=listOf(j);box.innerHTML=a.map(function(c){var u=c.user||{};return '<div class="cmi">'+avatar(u.avatar_url,u.username,28)+'<div><b>'+esc(u.username||'')+'</b> '+esc(c.content||'')+'<small>'+ago(c.created_at)+'</small></div></div>'}).join('')+'<div class="cmf"><input class="t" id="ci'+id+'" placeholder="Комментарий"><button class="btn pri" data-send="'+id+'">Отправить</button></div>'})}
@@ -100,5 +101,6 @@ document.addEventListener('click',function(e){var t;
  if(t=e.target.closest('[data-del]')){if(!confirm('Удалить запись?'))return;api('POST','/api/post/delete',{id:+t.dataset.del}).then(function(r){if(r.ok)load(true)});return}});
 document.addEventListener('keydown',function(e){if(e.key=='Enter'&&e.target.id&&e.target.id.indexOf('ci')==0){var b=document.querySelector('[data-send="'+e.target.id.slice(2)+'"]');if(b)b.click()}});
 api('GET','/api/me').then(function(m){ME=m||{};load(true)});
-setInterval(function(){if(page==1&&!document.activeElement.matches('input,textarea')&&!document.querySelector('.cm[style*="block"]')&&!vid&&!imgs.length&&!$('tx').value)load(false)},60000);
+setInterval(function(){api('GET','/api/status').then(function(st){if(st&&st.quiet)return;feedTick()})},60000);
+function feedTick(){if(page==1&&!document.activeElement.matches('input,textarea')&&!document.querySelector('.cm[style*="block"]')&&!vid&&!imgs.length&&!$('tx').value)load(false)}
 </script><script src="/ui/ytplay.js"></script><script src="/ui/social.js"></script></body></html>

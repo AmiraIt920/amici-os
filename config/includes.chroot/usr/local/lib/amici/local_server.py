@@ -1197,21 +1197,44 @@ def _ej(dev_id, state, msg, name=None):
     EJECTS[dev_id] = {"state": state, "msg": msg, "name": name or prev.get("name", dev_id), "t": time.time()}
 
 
+DRV = {"sig": None, "val": []}
+
+
+def drives_sig():
+    """Подпись набора дисков и разделов из /sys и /proc: без запуска программ. Меняется при подключении, отключении и монтировании."""
+    try:
+        parts = []
+        for n in sorted(os.listdir("/sys/block")):
+            if n.startswith(("loop", "ram", "zram", "dm-", "nbd")):
+                continue
+            parts.append((n, tuple(sorted(x for x in os.listdir("/sys/block/" + n) if x.startswith(n)))))
+        with open("/proc/self/mountinfo", "rb") as f:
+            return (tuple(parts), hash(f.read()))
+    except OSError:
+        return None
+
+
 def drives_brief():
-    """Для верхней панели: список имён. Новое устройство сопровождаем звуком."""
+    """Для верхней панели: список имён. lsblk запускается только если набор дисков или монтирования изменился. Новое устройство сопровождаем звуком."""
+    now = time.time()
+    for k in [k for k in EJECTS if EJECTS[k]["state"] != "running" and now - EJECTS[k].get("t", 0) > 25
+              and k not in {x["id"] for x in DRV["val"]}]:
+        EJECTS.pop(k, None)    # устройство вынули, подтверждение «можно вынимать» показываем ещё 25 секунд
+    sig = drives_sig()
+    if sig is not None and sig == DRV["sig"]:
+        return DRV["val"]
     try:
         ds = removable_devices()
     except Exception:
-        return []
-    ids = {x["id"] for x in ds}
+        return DRV["val"]
+    val = [{"id": x["id"], "name": x["name"], "mounted": x["mounted"]} for x in ds]
+    ids = {x["id"] for x in val}
     if ids - DRIVE_SEEN:
         play_sound("notify")
     DRIVE_SEEN.clear()
     DRIVE_SEEN.update(ids)
-    now = time.time()
-    for k in [k for k in EJECTS if k not in ids and EJECTS[k]["state"] != "running" and now - EJECTS[k].get("t", 0) > 25]:
-        EJECTS.pop(k, None)    # устройство вынули, подтверждение «можно вынимать» показываем ещё 25 секунд
-    return [{"id": x["id"], "name": x["name"], "mounted": x["mounted"]} for x in ds]
+    DRV["sig"], DRV["val"] = sig, val
+    return val
 
 
 def _find_drive(dev_id):
@@ -1293,20 +1316,46 @@ STATUS = {}
 MEDIA = {"seq": 0, "action": "", "who": "", "poll": 0.0}
 
 
+PLAYERS = {"vlc", "mpv", "celluloid", "totem", "smplayer", "mplayer", "ffplay", "parole", "haruna", "kodi", "kaffeine", "dragon"}
+QUIET = {"on": False}
+
+
+def players_running():
+    """Запущен ли видеоплеер (просмотр /proc без запуска программ). Пока идёт видео, фоновые опросы почти замолкают."""
+    try:
+        for d in os.listdir("/proc"):
+            if d.isdigit():
+                try:
+                    with open("/proc/%s/comm" % d) as f:
+                        if f.read().strip() in PLAYERS:
+                            return True
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return False
+
+
 def status_loop():
     n = 0
     while True:
+        q = False
         try:
-            st = {"battery": get_battery(), "volume": get_volume(), "t": time.time()}
-            if n % 5 == 0 or "net" not in STATUS:   # сеть и Bluetooth: раз в 20 секунд (каждый опрос запускает программы и мешает видео)
-                st["net"] = get_net()
-                st["bt"] = bt_brief()
+            q = players_running()
+            QUIET["on"] = q
+            st = {"battery": get_battery(), "t": time.time()}
+            if not q:   # пока идёт видео, программы (wpctl, ip, bluetoothctl) не запускаем: каждый запуск мешает плееру на слабом процессоре
+                if n % 2 == 0 or "volume" not in STATUS:
+                    st["volume"] = get_volume()
+                if n % 5 == 0 or "net" not in STATUS:   # сеть и Bluetooth: раз в 40 секунд
+                    st["net"] = get_net()
+                    st["bt"] = bt_brief()
             st["drives"] = drives_brief()
             STATUS.update(st)
         except Exception:
             pass
         n += 1
-        time.sleep(4)
+        time.sleep(12 if q else 8)
 
 
 def kbd_current():
@@ -1324,8 +1373,8 @@ def power_loop():
     n = 0
     while True:
         try:
-            if power:
-                if n % 6 == 0:  # раз в минуту подтверждаем таймеры экрана (на случай, если их кто-то сбросил)
+            if power and not QUIET["on"]:   # во время видео не трогаем X (xset, xprintidle): это даёт микрозависания
+                if n % 60 == 0:  # раз в 10 минут подтверждаем таймеры экрана (на случай, если их кто-то сбросил)
                     power.apply()
                 power.suspend_step(bool(DISP.get("hdmi")))
         except Exception:
@@ -1717,6 +1766,7 @@ class H(BaseHTTPRequestHandler):
             d = dict(STATUS)
             d["kbd"] = kbd_current()
             d["osk"] = OSK["visible"]
+            d["quiet"] = QUIET["on"]
             return self.send(200, d)
         if p == "/api/stickers":
             return self.send(200, json.loads(STICKERS.read_text()) if STICKERS.exists() else {"items": []})

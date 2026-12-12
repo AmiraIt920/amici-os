@@ -1,0 +1,18 @@
+#!/bin/sh
+# Перезапускает оболочку Amici так, чтобы работала ровно одна: запуски идут по очереди (flock),
+# старая оболочка и окна ленты и чатов полностью завершаются, и только потом стартует новая.
+# Раньше несколько быстрых вызовов подряд (ползунок масштаба) оставляли две оболочки: два меню забирали фокус друг у друга.
+exec 9>"/tmp/amici-restart-$(id -u).lock"
+flock 9
+pkill -f 'amici-webview .*(chat|feed)\.html' 2>/dev/null
+pkill -f /usr/local/bin/amici-shell 2>/dev/null
+i=0
+while pgrep -f /usr/local/bin/amici-shell >/dev/null 2>&1 && [ $i -lt 24 ]; do sleep 0.25; i=$((i+1)); done
+pkill -9 -f /usr/local/bin/amici-shell 2>/dev/null
+sleep 0.3
+if pgrep -x picom >/dev/null 2>&1; then
+  export AMICI_GLASS=1
+  export AMICI_GLASS_APPS="$(cat /tmp/amici-glass-apps 2>/dev/null || echo 0)"
+fi
+python3 /usr/local/bin/amici-shell >/tmp/amici-shell.log 2>&1 9>&- &
+sleep 1

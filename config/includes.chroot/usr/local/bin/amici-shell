@@ -28,6 +28,22 @@ try:
 except OSError:
     pass
 BASE = "http://localhost:8765/ui/"
+
+
+def _single_instance():
+    # вторая оболочка (два меню, два дока) забирала бы фокус у первой: ждём, пока старая завершится, иначе выходим
+    import fcntl, time
+    f = open("/tmp/amici-shell-%d.lock" % os.getuid(), "w")
+    for _ in range(40):
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except OSError:
+            time.sleep(0.25)
+    sys.exit(0)
+
+
+_LOCK = _single_instance()
 # Док: только иконки, без панели. Окно обрезается по форме иконок (XShape), поэтому оно по-настоящему прозрачное без композитора.
 def _ui_scale():
     # масштаб интерфейса из настроек (Экраны → Масштаб): 50…150 %

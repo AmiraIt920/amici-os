@@ -6,7 +6,5 @@ WAS=0; pgrep -x picom >/dev/null 2>&1 && WAS=1
 pkill -x picom 2>/dev/null; sleep 0.4
 amici_glass_start
 if [ "$AMICI_GLASS" = "$WAS" ]; then exit 0; fi
-# режим изменился: окна чатов и ленты старого режима закрываем, оболочку запускаем заново
-pkill -f 'amici-webview .*(chat|feed)\.html' 2>/dev/null
-pkill -f /usr/local/bin/amici-shell 2>/dev/null; sleep 0.8
-python3 /usr/local/bin/amici-shell >/tmp/amici-shell.log 2>&1 &
+# режим изменился: окна чатов и ленты старого режима закрываем, оболочку запускаем заново (ровно одну)
+exec /usr/local/bin/amici-restart-shell

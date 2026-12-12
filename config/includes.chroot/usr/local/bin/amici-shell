@@ -31,14 +31,25 @@ BASE = "http://localhost:8765/ui/"
 
 
 def _single_instance():
-    # вторая оболочка (два меню, два дока) забирала бы фокус у первой: ждём, пока старая завершится, иначе выходим
-    import fcntl, time
-    f = open("/tmp/amici-shell-%d.lock" % os.getuid(), "w")
-    for _ in range(40):
+    # Одна оболочка на пользователя. Новая вытесняет старую: прежняя могла остаться от закрытого сеанса или зависнуть,
+    # и тогда новая не запускалась бы совсем (на экране оставался бы только фон).
+    import fcntl, time, signal
+    path = "/tmp/amici-shell-%d.lock" % os.getuid()
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    for i in range(48):
         try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return f
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            os.ftruncate(fd, 0)
+            os.write(fd, str(os.getpid()).encode())
+            return fd
         except OSError:
+            if i in (6, 16, 28):   # через 1,5 с вежливо, потом 4 с и 7 с жёстко
+                try:
+                    old = int(open(path).read().strip() or 0)
+                    if old and old != os.getpid():
+                        os.kill(old, signal.SIGTERM if i < 28 else signal.SIGKILL)
+                except (OSError, ValueError):
+                    pass
             time.sleep(0.25)
     sys.exit(0)
 

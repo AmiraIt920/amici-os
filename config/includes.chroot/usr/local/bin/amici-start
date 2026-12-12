@@ -45,4 +45,19 @@ if grep -q 'amici.install' /proc/cmdline 2>/dev/null; then
 else
   /usr/local/bin/amici-firstrun &
 fi
-wait "$SH"
+# Следим за оболочкой. Её перезапускают (масштаб, стекло) или она могла упасть: это не повод закрывать сеанс,
+# иначе человека выбросит на экран входа. Оболочка пропала на несколько секунд: запускаем её заново.
+# Сеанс заканчиваем, только если оболочка подряд не поднимается (6 попыток).
+fails=0; gone=0
+while :; do
+  sleep 2
+  if pgrep -u "$(id -u)" -f /usr/local/bin/amici-shell >/dev/null 2>&1; then gone=0; continue; fi
+  if pgrep -u "$(id -u)" -f amici-restart-shell >/dev/null 2>&1; then gone=0; continue; fi
+  gone=$((gone+1))
+  if [ "$gone" -ge 3 ]; then
+    fails=$((fails+1))
+    [ "$fails" -gt 6 ] && exit 0
+    /usr/local/bin/amici-restart-shell &
+    gone=0
+  fi
+done
